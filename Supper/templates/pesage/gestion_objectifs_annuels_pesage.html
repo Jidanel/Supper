@@ -823,29 +823,20 @@
             <h5><i class="fas fa-chart-line me-1"></i> Taux Global</h5>
             <h3>{{ taux_global|floatformat:1|default:"0.0" }}%</h3>
         </div>
+        
+    </div>
         {% if peut_modifier %}
-        <div class="stat-card d-flex align-items-center justify-content-center">
-            <a href="{% url 'inventaire:calculer_objectifs_pesage' %}" class="btn btn-teal">
-                <i class="fas fa-calculator me-1"></i> Calcul Auto
-            </a>
-            <a href="{% url 'inventaire:import_objectifs' %}?type=pesage&annee={{ annee }}" class="btn btn-teal ms-1">
-                <i class="fas fa-file-excel me-1"></i> Importer Excel
-            </a>
-            <a href="{% url 'inventaire:imprimer_objectifs' %}?type=pesage&annee={{ annee }}" target="_blank" class="btn btn-teal ms-1">
-                <i class="fas fa-print me-1"></i> Imprimer
-            </a>
+        <div class="d-flex flex-wrap gap-2 mb-3 objectifs-actions">
+            <a href="{% url 'inventaire:calculer_objectifs_pesage' %}" class="btn btn-teal"><i class="fas fa-calculator me-1"></i> Calcul Auto</a>
+            <a href="{% url 'inventaire:import_objectifs' %}?type=pesage&annee={{ annee }}" class="btn btn-teal"><i class="fas fa-file-excel me-1"></i> Importer Excel</a>
+            <a href="{% url 'inventaire:imprimer_objectifs' %}?type=pesage&annee={{ annee }}" target="_blank" class="btn btn-teal"><i class="fas fa-print me-1"></i> Imprimer</a>
         </div>
         {% else %}
-        <div class="stat-card d-flex align-items-center justify-content-center">
-            <a href="{% url 'inventaire:imprimer_objectifs' %}?type=pesage&annee={{ annee }}" target="_blank" class="btn btn-teal me-2">
-                <i class="fas fa-print me-1"></i> Imprimer
-            </a>
-            <span class="text-muted">
-                <i class="fas fa-lock me-1"></i> Modification réservée aux administrateurs
-            </span>
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center objectifs-actions">
+            <a href="{% url 'inventaire:imprimer_objectifs' %}?type=pesage&annee={{ annee }}" target="_blank" class="btn btn-teal"><i class="fas fa-print me-1"></i> Imprimer</a>
+            <span class="text-muted small"><i class="fas fa-lock me-1"></i> Modification réservée aux administrateurs</span>
         </div>
         {% endif %}
-    </div>
     
     <!-- Tableau des objectifs -->
     <div class="objectifs-container">
