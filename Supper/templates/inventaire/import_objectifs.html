@@ -1,0 +1,70 @@
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{# Page d'import Excel des objectifs annuels : étape 1 = choix du fichier + simulation, étape 2 = confirmation #}
+{% block title %}{% trans "Import des objectifs" %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <h4 class="mb-3"><i class="fas fa-file-excel me-2"></i>{% trans "Importer les objectifs" %} {{ annee }} — {% if type == 'pesage' %}{% trans "Pesage" %}{% else %}{% trans "Péage" %}{% endif %}</h4>
+
+  {# Formulaire d'envoi du fichier #}
+  <form method="post" enctype="multipart/form-data" class="card card-body mb-3">
+    {% csrf_token %}
+    <input type="hidden" name="type" value="{{ type }}">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label">{% trans "Année" %}</label>
+        <input type="number" name="annee" value="{{ annee }}" min="2020" max="2099" class="form-control">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">{% trans "Fichier Excel (.xlsx)" %}</label>
+        <input type="file" name="fichier" accept=".xlsx" class="form-control" required>
+      </div>
+      <div class="col-md-4">
+        <button class="btn btn-primary"><i class="fas fa-eye me-1"></i>{% trans "Simuler l'import" %}</button>
+        <a href="{% url retour %}?annee={{ annee }}" class="btn btn-outline-secondary">{% trans "Retour" %}</a>
+      </div>
+    </div>
+    <small class="text-muted mt-2">{% trans "La feuille « Objectifs péage » ou « Objectifs pesage » est lue (colonnes Poste/Station et NOUVEL OBJECTIF). Rien n'est enregistré avant votre confirmation." %}</small>
+  </form>
+
+  {% if simulation %}
+  <div class="card mb-3">
+    <div class="card-header"><strong>{% trans "Simulation" %}</strong> — {{ simulation.fichier }}</div>
+    <div class="card-body">
+      <p>
+        <span class="badge bg-success">{{ simulation.trouvees|length }} {% trans "à importer" %}</span>
+        <span class="badge bg-secondary">{{ simulation.zeros|length }} {% trans "montant nul ignoré" %}</span>
+        <span class="badge bg-danger">{{ simulation.introuvables|length }} {% trans "introuvables" %}</span>
+        — {% trans "Total" %} : <strong>{{ simulation.total|floatformat:0|format_milliers }} FCFA</strong>
+      </p>
+      {% if simulation.introuvables %}
+      <div class="alert alert-warning">
+        <strong>{% trans "Noms non reconnus (non importés) :" %}</strong> {{ simulation.introuvables|join:", " }}
+      </div>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table table-sm table-striped">
+          <thead><tr><th>{% trans "Nom dans Excel" %}</th><th>{% trans "Poste SUPPER" %}</th><th class="text-end">{% trans "Objectif actuel" %}</th><th class="text-end">{% trans "Nouvel objectif" %}</th></tr></thead>
+          <tbody>
+          {% for t in simulation.trouvees %}
+            <tr><td>{{ t.nom_excel }}</td><td>{{ t.poste }}</td>
+                <td class="text-end">{{ t.ancien|floatformat:0|format_milliers }}</td>
+                <td class="text-end"><strong>{{ t.montant|floatformat:0|format_milliers }}</strong></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if simulation.trouvees %}
+      {# Confirmation : les lignes simulées sont reprises depuis la session #}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="type" value="{{ type }}">
+        <input type="hidden" name="annee" value="{{ annee }}">
+        <button name="confirmer" value="1" class="btn btn-success"><i class="fas fa-check me-1"></i>{% trans "Confirmer l'import" %}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -50,14 +50,10 @@ class ObjectifsService:
         # Récupérer les IDs des postes concernés
         postes_ids = list(objectifs.values_list('poste_id', flat=True))
         
-        # Calculer le total réalisé pour ces postes uniquement
+        # Réalisé : quittances d'abord, sinon recettes saisies, sinon 0 (règle jour par jour)
+        from inventaire.services.objectifs_realise import realise_peage
         if postes_ids:
-            total_realise = RecetteJournaliere.objects.filter(
-                poste_id__in=postes_ids,
-                date__year=annee
-            ).aggregate(
-                total=Sum('montant_declare')
-            )['total'] or Decimal('0')
+            total_realise = sum((v['total'] for v in realise_peage(annee, postes_ids).values()), Decimal('0'))
         else:
             total_realise = Decimal('0')
         
@@ -103,6 +99,8 @@ class ObjectifsService:
             ).values_list('poste_id', flat=True)
             postes = Poste.objects.filter(id__in=postes_ids).order_by('region', 'nom')
         
+        from inventaire.services.objectifs_realise import realise_peage  # Réalisé hybride
+        realises = realise_peage(annee)  # Calculé une seule fois pour tous les postes
         resultats = []
         
         for poste in postes:
@@ -113,11 +111,8 @@ class ObjectifsService:
             except ObjectifAnnuel.DoesNotExist:
                 montant_objectif = Decimal('0')
             
-            # Calculer le réalisé
-            realise = RecetteJournaliere.objects.filter(
-                poste=poste,
-                date__year=annee
-            ).aggregate(Sum('montant_declare'))['montant_declare__sum'] or Decimal('0')
+            # Réalisé : quittances d'abord, sinon recettes saisies, sinon 0
+            realise = realises.get(poste.pk, {}).get('total', Decimal('0'))
             
             # Calcul du taux
             taux = (realise / montant_objectif * 100) if montant_objectif > 0 else 0

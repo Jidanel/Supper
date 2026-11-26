@@ -509,6 +509,8 @@ def gestion_objectifs_annuels_pesage(request):
     }
     
     # Construire les données pour le template
+    from inventaire.services.objectifs_realise import realise_pesage  # Réalisé hybride
+    realises_pesage = realise_pesage(annee)  # Calcul unique pour toutes les stations
     stations_data = []
     total_objectif = Decimal('0')
     total_realise = Decimal('0')
@@ -517,12 +519,9 @@ def gestion_objectifs_annuels_pesage(request):
         objectif = objectifs_dict.get(station.id)
         montant_objectif = objectif.montant_objectif if objectif else Decimal('0')
         
-        # Calculer la réalisation
-        realise = AmendeEmise.objects.filter(
-            station=station,
-            statut=StatutAmende.PAYE,
-            date_paiement__year=annee
-        ).aggregate(total=Sum('montant_amende'))['total'] or Decimal('0')
+        # Réalisé : quittances d'abord, sinon amendes payées, sinon 0
+        detail = realises_pesage.get(station.id, {})
+        realise = detail.get('total', Decimal('0'))
         
         reste = montant_objectif - realise
         taux = (realise / montant_objectif * 100) if montant_objectif > 0 else Decimal('0')
@@ -531,6 +530,9 @@ def gestion_objectifs_annuels_pesage(request):
             'station': station,
             'objectif': montant_objectif,
             'realise': realise,
+            'source': detail.get('source', 'aucune'),
+            'realise_quittance': detail.get('quittance', Decimal('0')),
+            'realise_recettes': detail.get('recettes', Decimal('0')),
             'reste': reste,
             'taux': taux,
         })

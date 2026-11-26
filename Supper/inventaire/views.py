@@ -5978,6 +5978,8 @@ def gestion_objectifs_annuels(request):
             return redirect(f"{request.path}?annee={annee}")
 
     # Construire les données pour TOUS les postes
+    from inventaire.services.objectifs_realise import realise_peage  # Réalisé hybride
+    realises_peage = realise_peage(annee)  # Calcul unique pour tous les postes
     objectifs_data = []
 
     for poste in postes:
@@ -5996,11 +5998,9 @@ def gestion_objectifs_annuels(request):
             except ObjectifAnnuel.DoesNotExist:
                 montant_objectif = Decimal('0')
 
-        # Calculer le réalisé pour cette année
-        realise = RecetteJournaliere.objects.filter(
-            poste=poste,
-            date__year=annee
-        ).aggregate(Sum('montant_declare'))['montant_declare__sum'] or Decimal('0')
+        # Réalisé : quittances d'abord, sinon recettes saisies, sinon 0
+        detail = realises_peage.get(poste.pk, {})
+        realise = detail.get('total', Decimal('0'))
 
         # Calculer le taux
         taux = (realise / montant_objectif * 100) if montant_objectif > 0 else 0
@@ -6009,6 +6009,9 @@ def gestion_objectifs_annuels(request):
             'poste': poste,
             'montant_objectif': montant_objectif,
             'realise': realise,
+            'source': detail.get('source', 'aucune'),
+            'realise_quittance': detail.get('quittance', Decimal('0')),
+            'realise_recettes': detail.get('recettes', Decimal('0')),
             'reste': montant_objectif - realise,
             'taux': float(taux)
         })

@@ -1043,9 +1043,18 @@
                 <a href="{% url 'inventaire:calculer_objectifs' %}" class="btn btn-primary-custom">
                     <i class="fas fa-calculator me-1"></i> Calcul Auto
                 </a>
+                <a href="{% url 'inventaire:import_objectifs' %}?type=peage&annee={{ annee }}" class="btn btn-primary-custom ms-1">
+                    <i class="fas fa-file-excel me-1"></i> Importer Excel
+                </a>
+                <a href="{% url 'inventaire:imprimer_objectifs' %}?type=peage&annee={{ annee }}" target="_blank" class="btn btn-primary-custom ms-1">
+                    <i class="fas fa-print me-1"></i> Imprimer
+                </a>
             </div>
             {% else %}
             <div class="stat-card d-flex align-items-center justify-content-center">
+                <a href="{% url 'inventaire:imprimer_objectifs' %}?type=peage&annee={{ annee }}" target="_blank" class="btn btn-primary-custom me-2">
+                    <i class="fas fa-print me-1"></i> Imprimer
+                </a>
                 <span class="text-muted" style="font-size: 0.8rem;">
                     <i class="fas fa-lock me-1"></i> Modification réservée aux admins
                 </span>
@@ -1103,6 +1112,7 @@
                                 </td>
                                 <td class="text-end">
                                     <strong>{{ item.realise|floatformat:0|format_milliers }}</strong>
+                                    {% if item.source == 'quittances' %}<span class="badge bg-success" title="Réalisé = quittances">Q</span>{% elif item.source == 'recettes' %}<span class="badge bg-secondary" title="Réalisé = recettes saisies (pas de quittance)">R</span>{% elif item.source == 'mixte' %}<span class="badge bg-info" title="Quittances + recettes des jours non quittancés">Q+R</span>{% endif %}
                                 </td>
                                 <td class="text-end">
                                     <span class="{% if item.reste < 0 %}text-success fw-bold{% elif item.reste > 0 %}text-warning{% endif %}">

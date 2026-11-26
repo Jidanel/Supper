@@ -1,0 +1,55 @@
+{% load i18n inventaire_extras %}
+{# Page imprimable autonome (sans menu) : objectifs, réalisé et pourcentage de réalisation #}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{% trans "Objectifs" %} {{ annee }}</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 11px; margin: 15px; color: #111; }
+  h2 { margin: 0 0 4px; font-size: 16px; }
+  .meta { color: #555; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #999; padding: 3px 5px; }
+  th { background: #e9ecef; }
+  .num { text-align: right; white-space: nowrap; }
+  .tot td { font-weight: bold; background: #f1f3f5; }
+  .bon { color: #0a7a2f; } .moy { color: #b36b00; } .bas { color: #b00020; }
+  .noprint { margin-bottom: 10px; }
+  @media print { .noprint { display: none; } thead { display: table-header-group; } tr { page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">{% trans "Imprimer" %}</button></div>
+<h2>{% trans "Objectifs annuels" %} {{ annee }} — {% if type == 'pesage' %}{% trans "Stations de pesage" %}{% else %}{% trans "Postes de péage" %}{% endif %}</h2>
+<div class="meta">{% trans "Édité le" %} {{ date_edition|date:"d/m/Y H:i" }} {% trans "par" %} {{ utilisateur.nom_complet|default:utilisateur.username }} — {% trans "Montants en FCFA" %}.
+  {% trans "Réalisé : quittances ; à défaut recettes saisies ; sinon 0." %}</div>
+<table>
+  <thead><tr>
+    <th>N°</th><th>{% trans "Région" %}</th><th>{% if type == 'pesage' %}{% trans "Station" %}{% else %}{% trans "Poste" %}{% endif %}</th>
+    <th>{% trans "Objectif" %}</th><th>{% trans "Réalisé" %}</th><th>{% trans "dont quittances" %}</th><th>{% trans "dont recettes" %}</th>
+    <th>{% trans "Reste" %}</th><th>{% trans "% réalisé" %}</th>
+  </tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr>
+      <td>{{ forloop.counter }}</td><td>{{ l.poste.region|default:"-" }}</td><td>{{ l.poste.nom }}</td>
+      <td class="num">{{ l.objectif|floatformat:0|format_milliers }}</td>
+      <td class="num">{{ l.realise|floatformat:0|format_milliers }}</td>
+      <td class="num">{{ l.realise_quittance|floatformat:0|format_milliers }}</td>
+      <td class="num">{{ l.realise_recettes|floatformat:0|format_milliers }}</td>
+      <td class="num">{{ l.reste|floatformat:0|format_milliers }}</td>
+      <td class="num {% if l.taux >= 90 %}bon{% elif l.taux >= 60 %}moy{% else %}bas{% endif %}">{{ l.taux|floatformat:1 }} %</td>
+    </tr>
+  {% endfor %}
+  <tr class="tot"><td colspan="3">TOTAL</td>
+    <td class="num">{{ totaux.objectif|floatformat:0|format_milliers }}</td>
+    <td class="num">{{ totaux.realise|floatformat:0|format_milliers }}</td>
+    <td class="num">{{ totaux.realise_quittance|floatformat:0|format_milliers }}</td>
+    <td class="num">{{ totaux.realise_recettes|floatformat:0|format_milliers }}</td>
+    <td class="num">{{ totaux.reste|floatformat:0|format_milliers }}</td>
+    <td class="num">{{ totaux.taux|floatformat:1 }} %</td></tr>
+  </tbody>
+</table>
+</body>
+</html>
