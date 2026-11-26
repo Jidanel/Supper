@@ -62,14 +62,16 @@ def _montant(valeur):
         return None
 
 
-def _choisir_feuille(wb, type_poste):
-    """Feuille correspondant au type (nom contenant péage/pesage) ; à défaut la 1re feuille avec une colonne 'poste/station'."""
+def _choisir_feuilles(wb, type_poste):
+    """Feuilles candidates, de la plus précise à la plus large (le nom de la feuille peut contenir « / », « - », etc.) :
+    1) nom avec « objectif » ET le type ; 2) nom avec « objectif » ; 3) toutes les feuilles (la 1re ayant des en-têtes valides sera lue)."""
     mot = 'PESAGE' if type_poste == 'pesage' else 'PEAGE'
-    for ws in wb.worksheets:
-        nom = unicodedata.normalize('NFD', ws.title).encode('ascii', 'ignore').decode().upper()
-        if 'OBJECTIF' in nom and mot in nom:
-            return ws
-    return None
+    def n(ws):
+        return unicodedata.normalize('NFD', ws.title).encode('ascii', 'ignore').decode().upper()
+    ordre = [ws for ws in wb.worksheets if 'OBJECTIF' in n(ws) and mot in n(ws)]
+    ordre += [ws for ws in wb.worksheets if 'OBJECTIF' in n(ws) and ws not in ordre]
+    ordre += [ws for ws in wb.worksheets if ws not in ordre]
+    return ordre
 
 
 def _lire_excel(fichier, type_poste):
@@ -80,23 +82,25 @@ def _lire_excel(fichier, type_poste):
         wb = openpyxl.load_workbook(fichier, data_only=True)  # data_only : valeurs calculées des formules
     except Exception as exc:
         return [], f"Fichier Excel illisible : {exc}"
-    ws = _choisir_feuille(wb, type_poste)
-    if ws is None:
-        return [], "Aucune feuille « Objectifs péage/pesage » trouvée dans ce fichier."
-    col_nom = col_montant = ligne_entete = None
-    for i, ligne in enumerate(ws.iter_rows(min_row=1, max_row=15, values_only=True), start=1):
-        cles = [unicodedata.normalize('NFD', str(c or '')).encode('ascii', 'ignore').decode().upper() for c in ligne]
-        n = next((k for k, c in enumerate(cles) if 'POSTE' in c or 'STATION' in c), None)
-        if n is None or not any(c == 'N°' or c.startswith('N') and 'REG' not in c and len(c) <= 3 for c in cles):
-            continue
-        m = next((k for k, c in enumerate(cles) if 'NOUVEL' in c and 'OBJECTIF' in c), None)
-        if m is None:
-            m = next((k for k, c in enumerate(cles) if 'OBJECTIF' in c), None)
-        if m is not None:
-            col_nom, col_montant, ligne_entete = n, m, i
+    ws = col_nom = col_montant = ligne_entete = None
+    for feuille in _choisir_feuilles(wb, type_poste):  # Première feuille dont les en-têtes sont reconnus
+        for i, ligne in enumerate(feuille.iter_rows(min_row=1, max_row=15, values_only=True), start=1):
+            cles = [unicodedata.normalize('NFD', str(c or '')).encode('ascii', 'ignore').decode().upper() for c in ligne]
+            if sum(1 for c in cles if c) < 2:
+                continue  # Titres (1 seule cellule remplie) ignorés : un en-tête a au moins 2 colonnes
+            n = next((k for k, c in enumerate(cles) if ('POSTE' in c or 'STATION' in c) and len(c) <= 40), None)
+            if n is None:
+                continue
+            m = next((k for k, c in enumerate(cles) if 'NOUVEL' in c and 'OBJECTIF' in c), None)
+            if m is None:
+                m = next((k for k, c in enumerate(cles) if 'OBJECTIF' in c), None)
+            if m is not None:
+                ws, col_nom, col_montant, ligne_entete = feuille, n, m, i
+                break
+        if ws is not None:
             break
-    if ligne_entete is None:
-        return [], "En-têtes introuvables (colonnes « Poste/Station » et « NOUVEL OBJECTIF » attendues)."
+    if ws is None:
+        return [], "En-têtes introuvables : une feuille avec les colonnes « Poste/Station » et « NOUVEL OBJECTIF » est attendue."
     lignes = []
     for ligne in ws.iter_rows(min_row=ligne_entete + 1, values_only=True):
         nom = ligne[col_nom] if len(ligne) > col_nom else None
