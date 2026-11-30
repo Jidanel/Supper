@@ -3,6 +3,7 @@
 # Le total du mois alimente la ligne 6 « Abonnements du mois » du compte d'emploi et chaque pièce
 # figure dans le tableau B (collecte et reversements) du même document.
 
+import os  # Extension du fichier joint
 import re  # Validation du mois
 from datetime import date  # Date du jour
 
@@ -19,6 +20,21 @@ from common.permissions import check_poste_access, get_postes_accessibles, has_p
 from common.utils import log_user_action  # Journalisation
 from inventaire.models import Quittancement  # Pour éviter un numéro déjà utilisé comme quittance
 from inventaire.models_cloture import ClotureMensuelle, QuittanceAbonnement, StatutCloture, TypePieceAbonnement  # Modèles
+
+
+EXTENSIONS_OK = {'.jpg', '.jpeg', '.png', '.gif', '.pdf'}  # Formats acceptés pour la pièce jointe
+TAILLE_MAX = 5 * 1024 * 1024  # 5 Mo maximum
+
+
+def _erreur_fichier(fichier):
+    """Message d'erreur si le fichier joint est absent, trop gros ou d'un format non autorisé ; sinon None."""
+    if fichier is None:
+        return "L'image (ou le PDF) de la quittance / du reçu est obligatoire."
+    if fichier.size > TAILLE_MAX:
+        return f"Fichier trop volumineux ({fichier.size / (1024 * 1024):.1f} Mo). Maximum : 5 Mo."
+    if os.path.splitext(fichier.name)[1].lower() not in EXTENSIONS_OK:
+        return "Format non autorisé. Formats acceptés : JPG, PNG, GIF, PDF."
+    return None
 
 
 def _peut_saisir(user):
@@ -75,6 +91,10 @@ def quittances_abonnement(request):
                 erreurs.append("Le numéro de la quittance / du reçu est obligatoire.")
             elif Quittancement.objects.filter(numero_quittance__iexact=numero).exists():
                 erreurs.append("Ce numéro est déjà utilisé par une quittance de recettes.")
+            fichier = request.FILES.get('image_piece')
+            erreur_fichier = _erreur_fichier(fichier)
+            if erreur_fichier:
+                erreurs.append(erreur_fichier)
             type_piece = request.POST.get('type_piece')
             if type_piece not in TypePieceAbonnement.values:
                 erreurs.append("Type de pièce invalide.")
@@ -86,7 +106,7 @@ def quittances_abonnement(request):
                     with transaction.atomic():
                         piece = QuittanceAbonnement.objects.create(
                             poste=poste, mois=mois, type_piece=type_piece, numero_piece=numero, date_piece=date_piece,
-                            montant=int(brut), observations=(request.POST.get('observations') or '').strip(), saisi_par=user)
+                            montant=int(brut), observations=(request.POST.get('observations') or '').strip(), image_piece=fichier, saisi_par=user)
                 except IntegrityError:
                     messages.error(request, "Ce numéro de pièce existe déjà.")
                 else:
@@ -115,6 +135,34 @@ def supprimer_quittance_abonnement(request, pk):
     else:
         log_user_action(request.user, "SUPPRESSION_QUITTANCE_ABONNEMENT",
                         f"{piece.poste.nom} {piece.mois} | {piece.numero_piece} | {piece.montant} FCFA", request)
+        if piece.image_piece:
+            piece.image_piece.delete(save=False)  # Supprime aussi le fichier joint
         piece.delete()
         messages.success(request, "Pièce supprimée.")
+    return redirect(retour)
+
+
+@login_required
+@require_POST
+def joindre_image_abonnement(request, pk):
+    """Ajoute ou remplace l'image d'une pièce existante (pièces saisies avant l'obligation de joindre l'image)."""
+    piece = get_object_or_404(QuittanceAbonnement.objects.select_related('poste'), pk=pk)
+    retour = f"{reverse('inventaire:quittances_abonnement')}?poste={piece.poste_id}&mois={piece.mois}"
+    if not _peut_saisir(request.user) or not check_poste_access(request.user, piece.poste):
+        messages.error(request, "Action non autorisée.")
+        return redirect(retour)
+    if _mois_signe(piece.poste, piece.mois):
+        messages.error(request, "Le compte d'emploi de ce mois est signé : modification impossible.")
+        return redirect(retour)
+    fichier = request.FILES.get('image_piece')
+    erreur = _erreur_fichier(fichier)
+    if erreur:
+        messages.error(request, erreur)
+        return redirect(retour)
+    if piece.image_piece:
+        piece.image_piece.delete(save=False)  # Remplacement : l'ancien fichier est supprimé
+    piece.image_piece = fichier
+    piece.save(update_fields=['image_piece'])
+    log_user_action(request.user, "IMAGE_QUITTANCE_ABONNEMENT", f"{piece.poste.nom} {piece.mois} | {piece.numero_piece}", request)
+    messages.success(request, "Image enregistrée.")
     return redirect(retour)

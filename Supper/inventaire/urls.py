@@ -218,6 +218,7 @@ urlpatterns = [
          views.gestion_objectifs_annuels,
          name='gestion_objectifs_annuels'),
     path('abonnements/', views_abonnements.quittances_abonnement, name='quittances_abonnement'),
+    path('abonnements/<int:pk>/image/', views_abonnements.joindre_image_abonnement, name='joindre_image_abonnement'),
     path('abonnements/<int:pk>/supprimer/', views_abonnements.supprimer_quittance_abonnement, name='supprimer_quittance_abonnement'),
     path('objectifs-annuels/import/', views_objectifs_excel.import_objectifs, name='import_objectifs'),
     path('objectifs-annuels/imprimer/', views_objectifs_excel.imprimer_objectifs, name='imprimer_objectifs'),

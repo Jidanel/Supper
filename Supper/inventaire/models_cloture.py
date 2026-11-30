@@ -115,6 +115,7 @@ class QuittanceAbonnement(models.Model):
     date_piece = models.DateField()  # Date de quittancement ou de reversement
     montant = models.PositiveBigIntegerField()  # Montant en FCFA (entier)
     observations = models.TextField(blank=True)  # Commentaire libre
+    image_piece = models.FileField(upload_to='abonnements/%Y/%m/', blank=True)  # Scan/photo de la pièce (obligatoire à la saisie)
     saisi_par = models.ForeignKey(UtilisateurSUPPER, null=True, on_delete=models.SET_NULL,
                                   related_name='quittances_abonnement_saisies')  # Auteur de la saisie
     date_saisie = models.DateTimeField(default=timezone.now)  # Horodatage de la saisie

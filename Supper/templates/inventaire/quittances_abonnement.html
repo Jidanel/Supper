@@ -29,7 +29,7 @@
 
   {# Formulaire d'ajout #}
   {% if peut_saisir and not signe %}
-  <form method="post" class="card card-body mb-3">
+  <form method="post" enctype="multipart/form-data" class="card card-body mb-3">
     {% csrf_token %}
     <input type="hidden" name="poste" value="{{ poste.pk }}">
     <input type="hidden" name="mois" value="{{ mois }}">
@@ -43,6 +43,7 @@
       <div class="col-md-3"><label class="form-label">{% trans "N° de la pièce" %}</label><input name="numero_piece" class="form-control" maxlength="50" required></div>
       <div class="col-md-2"><label class="form-label">{% trans "Date de quittancement / reversement" %}</label><input type="date" name="date_piece" value="{{ aujourdhui }}" class="form-control" required></div>
       <div class="col-md-2"><label class="form-label">{% trans "Montant (FCFA)" %}</label><input name="montant" inputmode="numeric" class="form-control" required></div>
+      <div class="col-md-12"><label class="form-label">{% trans "Image ou PDF de la pièce (obligatoire, 5 Mo max)" %}</label><input type="file" name="image_piece" accept=".jpg,.jpeg,.png,.gif,.pdf,image/*" class="form-control" required></div>
       <div class="col-md-12"><label class="form-label">{% trans "Observations" %}</label><input name="observations" class="form-control"></div>
     </div>
     <div class="mt-3"><button class="btn btn-success"><i class="fas fa-plus me-1"></i>{% trans "Enregistrer" %}</button></div>
@@ -54,13 +55,22 @@
     <div class="card-header"><strong>{{ poste.nom }}</strong> — {{ mois }} — {% trans "Total abonnements" %} : <strong>{{ total|format_milliers }} FCFA</strong></div>
     <div class="table-responsive">
       <table class="table table-sm table-striped mb-0">
-        <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "N° pièce" %}</th><th class="text-end">{% trans "Montant" %}</th><th>{% trans "Observations" %}</th><th>{% trans "Saisi par" %}</th><th></th></tr></thead>
+        <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "N° pièce" %}</th><th class="text-end">{% trans "Montant" %}</th><th>{% trans "Observations" %}</th><th>{% trans "Saisi par" %}</th><th class="text-center">{% trans "Document" %}</th><th></th></tr></thead>
         <tbody>
         {% for p in pieces %}
           <tr>
             <td>{{ p.date_piece|date:"d/m/Y" }}</td><td>{{ p.get_type_piece_display }}</td><td>{{ p.numero_piece }}</td>
             <td class="text-end">{{ p.montant|format_milliers }}</td><td>{{ p.observations }}</td>
             <td>{{ p.saisi_par.nom_complet|default:"-" }}</td>
+            <td class="text-center">
+              {% if p.image_piece %}<a href="{{ p.image_piece.url }}" target="_blank" class="btn btn-sm btn-outline-primary" title="{% trans 'Voir le document' %}"><i class="fas fa-file-image"></i></a>{% else %}<span class="badge bg-warning text-dark">{% trans "Image manquante" %}</span>{% endif %}
+              {% if peut_saisir and not signe %}
+              <form method="post" enctype="multipart/form-data" action="{% url 'inventaire:joindre_image_abonnement' p.pk %}" class="d-inline-flex align-items-center gap-1 mt-1">
+                {% csrf_token %}<input type="file" name="image_piece" accept=".jpg,.jpeg,.png,.gif,.pdf,image/*" class="form-control form-control-sm" style="max-width:170px" required>
+                <button class="btn btn-sm btn-outline-secondary" title="{% trans 'Joindre / remplacer' %}"><i class="fas fa-upload"></i></button>
+              </form>
+              {% endif %}
+            </td>
             <td class="text-end">
               {% if peut_saisir and not signe %}
               <form method="post" action="{% url 'inventaire:supprimer_quittance_abonnement' p.pk %}" onsubmit="return confirm('{% trans "Supprimer cette pièce ?" %}');" class="d-inline">
@@ -70,7 +80,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="7" class="text-center text-muted py-3">{% trans "Aucune pièce d'abonnement pour ce mois." %}</td></tr>
+          <tr><td colspan="8" class="text-center text-muted py-3">{% trans "Aucune pièce d'abonnement pour ce mois." %}</td></tr>
         {% endfor %}
         </tbody>
       </table>
