@@ -31,6 +31,16 @@ PERMISSIONS = {'compte_emploi': 'peut_voir_compte_emploi',
                'pv_confrontation': 'peut_voir_pv_confrontation'}  # Permission requise par type
 
 
+def _nom_fichier(type_doc, poste, suffixe, extension='pdf'):
+    """Nom de fichier lisible : <type>_<NOM_DU_POSTE>_<suffixe>.<ext>, ex. compte_emploi_BOUMNYEBEL_2026-11.pdf.
+    Le nom du poste est converti en ASCII (sans accents ni espaces) pour rester valide dans l'en-tête HTTP."""
+    import re as _re
+    import unicodedata as _ud
+    nom = _ud.normalize('NFD', poste.nom).encode('ascii', 'ignore').decode()
+    nom = _re.sub(r'[^A-Za-z0-9]+', '_', nom).strip('_').upper() or poste.code
+    return f"{type_doc}_{nom}_{suffixe}.{extension}"
+
+
 def _autorise(user, type_doc, poste):
     """Contrôle double : permission du module + accès au poste."""
     return has_permission(user, PERMISSIONS[type_doc]) and check_poste_access(user, poste)
@@ -165,7 +175,7 @@ def cloture_pdf(request, pk):
     log_user_action(user=request.user, action="CONSULTATION_CLOTURE",
                     description=f"{cloture}", details=f"Langue {langue}", niveau="INFO")
     rep = HttpResponse(buf.getvalue(), content_type='application/pdf')
-    rep['Content-Disposition'] = f'inline; filename="{cloture.type_document}_{cloture.poste.code}_{cloture.mois}.pdf"'
+    rep['Content-Disposition'] = f'inline; filename="{_nom_fichier(cloture.type_document, cloture.poste, cloture.mois)}"'
     return rep
 
 
@@ -240,7 +250,7 @@ def cloture_masse(request):
             if morceaux:
                 if len(mois_liste) > 1:  # Page de synthèse en tête quand plusieurs mois
                     morceaux.insert(0, pdf_cloture.pdf_synthese(poste.nom, synth, langue))
-                sorties[f"{type_doc}_{poste.code}.pdf"] = pdf_cloture.fusionner_pdfs(morceaux)
+                sorties[_nom_fichier(type_doc, poste, mois_liste[0] if len(mois_liste) == 1 else f"{mois_liste[0]}_a_{mois_liste[-1]}")] = pdf_cloture.fusionner_pdfs(morceaux)
         log_user_action(user=user, action="TELECHARGEMENT_MASSE_CLOTURE",
                         description=f"{type_doc} - {len(sorties)} poste(s)",
                         details=f"Mois: {mois_liste[:1]}…{mois_liste[-1:]}; manquants: {len(manquants)}", niveau="INFO")
