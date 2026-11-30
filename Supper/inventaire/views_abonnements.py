@@ -20,7 +20,7 @@ from django.utils import timezone  # Date du jour locale
 from django.views.decorators.http import require_POST  # Suppression en POST uniquement
 
 from accounts.models import Poste  # Postes
-from common.permissions import check_poste_access, get_postes_accessibles, has_permission  # Sécurité
+from common.permissions import check_poste_access, get_postes_accessibles, has_permission, is_admin_user  # Sécurité
 from common.utils import log_user_action  # Journalisation
 from inventaire.models import Quittancement  # Pour éviter un numéro déjà utilisé comme quittance
 from inventaire.models_cloture import ClotureMensuelle, QuittanceAbonnement, StatutCloture, TypePieceAbonnement  # Modèles
@@ -122,7 +122,7 @@ def quittances_abonnement(request):
     pieces = list(QuittanceAbonnement.objects.filter(poste=poste, mois=mois).select_related('saisi_par')) if poste else []
     return render(request, 'inventaire/quittances_abonnement.html', {
         'postes': postes, 'poste': poste, 'mois': mois, 'pieces': pieces, 'total': sum(p.montant for p in pieces),
-        'peut_saisir': peut_saisir, 'signe': signe, 'types': TypePieceAbonnement.choices,
+        'peut_saisir': peut_saisir, 'signe': signe, 'est_admin': is_admin_user(user), 'sans_image': sum(1 for p in pieces if not p.image_piece), 'types': TypePieceAbonnement.choices,
         'aujourdhui': timezone.localdate().isoformat(), 'title': "Quittances d'abonnement"})
 
 
@@ -132,13 +132,15 @@ def supprimer_quittance_abonnement(request, pk):
     """Supprime une pièce (droit de saisie, accès au poste, compte d'emploi du mois non signé)."""
     piece = get_object_or_404(QuittanceAbonnement.objects.select_related('poste'), pk=pk)
     retour = f"{reverse('inventaire:quittances_abonnement')}?poste={piece.poste_id}&mois={piece.mois}"
-    if not _peut_saisir(request.user) or not check_poste_access(request.user, piece.poste):
+    admin = is_admin_user(request.user)  # Administrateur : suppression à tout moment (même mois signé)
+    if not admin and (not _peut_saisir(request.user) or not check_poste_access(request.user, piece.poste)):
         messages.error(request, "Suppression non autorisée.")
-    elif _mois_signe(piece.poste, piece.mois):
-        messages.error(request, "Le compte d'emploi de ce mois est signé : suppression impossible.")
+    elif not admin and _mois_signe(piece.poste, piece.mois):
+        messages.error(request, "Le compte d'emploi de ce mois est signé : seul un administrateur peut supprimer cette pièce.")
     else:
         log_user_action(request.user, "SUPPRESSION_QUITTANCE_ABONNEMENT",
-                        f"{piece.poste.nom} {piece.mois} | {piece.numero_piece} | {piece.montant} FCFA", request)
+                        f"{piece.poste.nom} {piece.mois} | {piece.numero_piece} | {piece.montant} FCFA"
+                        + (" | mois signé (admin)" if _mois_signe(piece.poste, piece.mois) else ""), request)
         if piece.image_piece:
             piece.image_piece.delete(save=False)  # Supprime aussi le fichier joint
         piece.delete()
@@ -237,5 +239,5 @@ def liste_abonnements(request):
     return render(request, 'inventaire/liste_abonnements.html', {
         'postes': postes, 'regions': Region.objects.order_by('nom'), 'f': f, 'page': page, 'par_poste': par_poste,
         'total': total, 'nombre': nombre, 'nb_postes': len(par_poste), 'moyenne': int(total / nombre) if nombre else 0,
-        'types': TypePieceAbonnement.choices, 'parametres': parametres.urlencode(), 'peut_saisir': _peut_saisir(user),
+        'types': TypePieceAbonnement.choices, 'parametres': parametres.urlencode(), 'peut_saisir': _peut_saisir(user), 'est_admin': is_admin_user(user),
         'title': "Liste des abonnements"})

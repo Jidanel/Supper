@@ -68,13 +68,14 @@
   <div class="card">
     <div class="card-header"><strong>{% trans "Détail des pièces" %}</strong></div>
     <div class="table-responsive"><table class="table table-sm table-striped mb-0">
-      <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Poste" %}</th><th>{% trans "Mois CE" %}</th><th>{% trans "Type" %}</th><th>{% trans "N° pièce" %}</th><th class="text-end">{% trans "Montant" %}</th><th>{% trans "Saisi par" %}</th><th class="text-center">{% trans "Document" %}</th></tr></thead>
+      <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Poste" %}</th><th>{% trans "Mois CE" %}</th><th>{% trans "Type" %}</th><th>{% trans "N° pièce" %}</th><th class="text-end">{% trans "Montant" %}</th><th>{% trans "Saisi par" %}</th><th class="text-center">{% trans "Document" %}</th>{% if peut_saisir or est_admin %}<th></th>{% endif %}</tr></thead>
       <tbody>
       {% for q in page %}
         <tr><td>{{ q.date_piece|date:"d/m/Y" }}</td><td>{{ q.poste.nom }}</td><td>{{ q.mois }}</td><td>{{ q.get_type_piece_display }}</td><td>{{ q.numero_piece }}</td>
             <td class="text-end">{{ q.montant|format_milliers }}</td><td>{{ q.saisi_par.nom_complet|default:"-" }}</td>
-            <td class="text-center">{% if q.image_piece %}<a href="{{ q.image_piece.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-image"></i></a>{% else %}<span class="badge bg-warning text-dark">{% trans "Manquante" %}</span>{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="8" class="text-center text-muted py-3">{% trans "Aucune pièce." %}</td></tr>
+            <td class="text-center">{% if q.image_piece %}<a href="{{ q.image_piece.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-image"></i></a>{% else %}<span class="badge bg-warning text-dark">{% trans "Manquante" %}</span>{% endif %}</td>
+            {% if peut_saisir or est_admin %}<td class="text-end"><form method="post" action="{% url 'inventaire:supprimer_quittance_abonnement' q.pk %}" onsubmit="return confirm('{% trans "Supprimer cette pièce ?" %}');" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button></form></td>{% endif %}</tr>
+      {% empty %}<tr><td colspan="9" class="text-center text-muted py-3">{% trans "Aucune pièce." %}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>

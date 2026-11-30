@@ -50,6 +50,9 @@
   </form>
   {% endif %}
 
+  {% if sans_image %}<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-1"></i>{% trans "Image obligatoire : les pièces sans image ne sont PAS prises en compte dans le compte d'emploi tant que l'image n'est pas jointe." %} ({{ sans_image }})</div>{% endif %}
+  {% if signe %}<div class="alert alert-info"><i class="fas fa-lock me-1"></i>{% trans "Le compte d'emploi de ce mois est signé : les pièces ne peuvent plus être supprimées ni modifiées. Seul un administrateur peut supprimer une pièce." %}</div>{% endif %}
+  {% if not peut_saisir and not est_admin %}<div class="alert alert-info">{% trans "Vous n'avez pas le droit de saisie des quittances de péage : suppression impossible." %}</div>{% endif %}
   {# Liste des pièces du mois #}
   <div class="card">
     <div class="card-header"><strong>{{ poste.nom }}</strong> — {{ mois }} — {% trans "Total abonnements" %} : <strong>{{ total|format_milliers }} FCFA</strong></div>
@@ -72,7 +75,7 @@
               {% endif %}
             </td>
             <td class="text-end">
-              {% if peut_saisir and not signe %}
+              {% if est_admin or peut_saisir and not signe %}
               <form method="post" action="{% url 'inventaire:supprimer_quittance_abonnement' p.pk %}" onsubmit="return confirm('{% trans "Supprimer cette pièce ?" %}');" class="d-inline">
                 {% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
               </form>
