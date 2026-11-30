@@ -1,0 +1,92 @@
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{# Liste des quittances / reçus d'abonnement : filtres, cartes, totaux par poste, détail paginé, export CSV #}
+{% block title %}{% trans "Liste des abonnements" %} - SUPPER{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h4 class="mb-0"><i class="fas fa-list me-2"></i>{% trans "Liste des quittances / reçus d'abonnement" %}</h4>
+    <div>
+      {% if peut_saisir %}<a href="{% url 'inventaire:quittances_abonnement' %}" class="btn btn-success btn-sm"><i class="fas fa-plus me-1"></i>{% trans "Saisir" %}</a>{% endif %}
+      <a href="?{{ parametres }}{% if parametres %}&{% endif %}export=csv" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-csv me-1"></i>{% trans "Exporter CSV" %}</a>
+    </div>
+  </div>
+
+  {# Filtres #}
+  <form method="get" class="card card-body mb-3">
+    <div class="row g-2">
+      <div class="col-md-3"><label class="form-label">{% trans "Poste" %}</label>
+        <select name="poste" class="form-select"><option value="">{% trans "Tous les postes" %}</option>
+          {% for p in postes %}<option value="{{ p.pk }}" {% if f.poste == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Région" %}</label>
+        <select name="region" class="form-select"><option value="">{% trans "Toutes" %}</option>
+          {% for r in regions %}<option value="{{ r.pk }}" {% if f.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Du (date de la pièce)" %}</label><input type="date" name="date_debut" value="{{ f.date_debut }}" class="form-control"></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Au" %}</label><input type="date" name="date_fin" value="{{ f.date_fin }}" class="form-control"></div>
+      <div class="col-md-3"><label class="form-label">{% trans "Mois du compte d'emploi" %}</label><input type="month" name="mois" value="{{ f.mois }}" class="form-control"></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Type" %}</label>
+        <select name="type_piece" class="form-select"><option value="">{% trans "Tous" %}</option>
+          {% for v, l in types %}<option value="{{ v }}" {% if f.type_piece == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-3"><label class="form-label">{% trans "N° de pièce" %}</label><input name="numero" value="{{ f.numero }}" class="form-control"></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Montant min." %}</label><input name="montant_min" value="{{ f.montant_min }}" inputmode="numeric" class="form-control"></div>
+      <div class="col-md-3 d-flex align-items-end gap-2">
+        <button class="btn btn-primary"><i class="fas fa-filter me-1"></i>{% trans "Filtrer" %}</button>
+        <a href="{% url 'inventaire:liste_abonnements' %}" class="btn btn-outline-secondary">{% trans "Réinitialiser" %}</a>
+      </div>
+    </div>
+  </form>
+
+  {# Cartes : elles suivent les filtres #}
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Total abonnements" %}</div><div class="h5 mb-0">{{ total|format_milliers }} FCFA</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Nombre de pièces" %}</div><div class="h5 mb-0">{{ nombre|format_milliers }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Postes concernés" %}</div><div class="h5 mb-0">{{ nb_postes }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Montant moyen par pièce" %}</div><div class="h5 mb-0">{{ moyenne|format_milliers }} FCFA</div></div></div>
+  </div>
+
+  {# Totaux par poste #}
+  <div class="card mb-3">
+    <div class="card-header"><strong>{% trans "Totaux par poste" %}</strong></div>
+    <div class="table-responsive"><table class="table table-sm table-striped mb-0">
+      <thead><tr><th>{% trans "Région" %}</th><th>{% trans "Poste" %}</th><th class="text-end">{% trans "Pièces" %}</th><th class="text-end">{% trans "dont quittances" %}</th><th class="text-end">{% trans "dont reçus" %}</th><th class="text-end">{% trans "Total (FCFA)" %}</th></tr></thead>
+      <tbody>
+      {% for l in par_poste %}
+        <tr><td>{{ l.poste__region__nom|default:"-" }}</td><td><a href="?poste={{ l.poste_id }}">{{ l.poste__nom }}</a></td>
+            <td class="text-end">{{ l.nombre }}</td><td class="text-end">{{ l.quittances|format_milliers }}</td><td class="text-end">{{ l.recus|format_milliers }}</td>
+            <td class="text-end"><strong>{{ l.total|format_milliers }}</strong></td></tr>
+      {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">{% trans "Aucune pièce pour ces filtres." %}</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if par_poste %}<tfoot><tr class="table-secondary"><th colspan="2">{% trans "TOTAL GÉNÉRAL" %}</th><th class="text-end">{{ nombre }}</th><th></th><th></th><th class="text-end">{{ total|format_milliers }}</th></tr></tfoot>{% endif %}
+    </table></div>
+  </div>
+
+  {# Détail paginé #}
+  <div class="card">
+    <div class="card-header"><strong>{% trans "Détail des pièces" %}</strong></div>
+    <div class="table-responsive"><table class="table table-sm table-striped mb-0">
+      <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Poste" %}</th><th>{% trans "Mois CE" %}</th><th>{% trans "Type" %}</th><th>{% trans "N° pièce" %}</th><th class="text-end">{% trans "Montant" %}</th><th>{% trans "Saisi par" %}</th><th class="text-center">{% trans "Document" %}</th></tr></thead>
+      <tbody>
+      {% for q in page %}
+        <tr><td>{{ q.date_piece|date:"d/m/Y" }}</td><td>{{ q.poste.nom }}</td><td>{{ q.mois }}</td><td>{{ q.get_type_piece_display }}</td><td>{{ q.numero_piece }}</td>
+            <td class="text-end">{{ q.montant|format_milliers }}</td><td>{{ q.saisi_par.nom_complet|default:"-" }}</td>
+            <td class="text-center">{% if q.image_piece %}<a href="{{ q.image_piece.url }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-image"></i></a>{% else %}<span class="badge bg-warning text-dark">{% trans "Manquante" %}</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="8" class="text-center text-muted py-3">{% trans "Aucune pièce." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if page.paginator.num_pages > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center">
+      <span class="small text-muted">{% trans "Page" %} {{ page.number }} / {{ page.paginator.num_pages }}</span>
+      <div>
+        {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{{ parametres }}&page={{ page.previous_page_number }}">&laquo;</a>{% endif %}
+        {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{{ parametres }}&page={{ page.next_page_number }}">&raquo;</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

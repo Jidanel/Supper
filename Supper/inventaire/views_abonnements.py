@@ -3,13 +3,17 @@
 # Le total du mois alimente la ligne 6 « Abonnements du mois » du compte d'emploi et chaque pièce
 # figure dans le tableau B (collecte et reversements) du même document.
 
+import csv  # Export CSV
 import os  # Extension du fichier joint
 import re  # Validation du mois
 from datetime import date  # Date du jour
 
 from django.contrib import messages  # Messages utilisateur
 from django.contrib.auth.decorators import login_required  # Accès authentifié
+from django.core.paginator import Paginator  # Pagination de la liste
 from django.db import IntegrityError, transaction  # Unicité du numéro de pièce
+from django.db.models import Count, Sum  # Synthèses par poste
+from django.http import HttpResponse  # Export CSV
 from django.shortcuts import get_object_or_404, redirect, render  # Raccourcis
 from django.urls import reverse  # Résolution des URL
 from django.utils import timezone  # Date du jour locale
@@ -166,3 +170,72 @@ def joindre_image_abonnement(request, pk):
     log_user_action(request.user, "IMAGE_QUITTANCE_ABONNEMENT", f"{piece.poste.nom} {piece.mois} | {piece.numero_piece}", request)
     messages.success(request, "Image enregistrée.")
     return redirect(retour)
+
+
+def _filtrer(request, postes):
+    """Applique les filtres GET : poste, région, période (dates de la pièce), mois du compte d'emploi, type, N°, montant mini.
+    Retourne (queryset filtré limité aux postes accessibles, dictionnaire des filtres pour le formulaire)."""
+    g = request.GET
+    qs = QuittanceAbonnement.objects.filter(poste__in=postes).select_related('poste', 'poste__region', 'saisi_par')
+    f = {k: (g.get(k) or '').strip() for k in ('poste', 'region', 'date_debut', 'date_fin', 'mois', 'type_piece', 'numero', 'montant_min')}
+    if f['poste'].isdigit():
+        qs = qs.filter(poste_id=int(f['poste']))
+    if f['region'].isdigit():
+        qs = qs.filter(poste__region_id=int(f['region']))
+    for cle, champ in (('date_debut', 'date_piece__gte'), ('date_fin', 'date_piece__lte')):
+        try:
+            qs = qs.filter(**{champ: date.fromisoformat(f[cle])})
+        except ValueError:
+            f[cle] = ''  # Date invalide ignorée
+    if re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', f['mois']):
+        qs = qs.filter(mois=f['mois'])
+    if f['type_piece'] in TypePieceAbonnement.values:
+        qs = qs.filter(type_piece=f['type_piece'])
+    if f['numero']:
+        qs = qs.filter(numero_piece__icontains=f['numero'])
+    if f['montant_min'].isdigit():
+        qs = qs.filter(montant__gte=int(f['montant_min']))
+    return qs.order_by('-date_piece', 'poste__nom', '-id'), f
+
+
+@login_required
+def liste_abonnements(request):
+    """Liste des quittances / reçus d'abonnement : un poste, une région ou tous les postes, sur la période choisie.
+    Cartes de synthèse, totaux par poste, détail paginé et export CSV (mêmes filtres)."""
+    user = request.user
+    if not _peut_voir(user):
+        log_user_action(user, "ACCÈS REFUSÉ - Liste abonnements", "Permission manquante", request)
+        messages.error(request, "Vous n'avez pas la permission de voir les abonnements.")
+        return redirect('common:dashboard')
+    postes = get_postes_accessibles(user, type_poste='peage').select_related('region').order_by('region__nom', 'nom')
+    qs, f = _filtrer(request, postes)
+
+    if request.GET.get('export') == 'csv':  # Export du détail filtré
+        reponse = HttpResponse(content_type='text/csv; charset=utf-8')
+        reponse['Content-Disposition'] = 'attachment; filename="abonnements.csv"'
+        reponse.write('\ufeff')  # BOM pour Excel
+        w = csv.writer(reponse, delimiter=';')
+        w.writerow(['Date', 'Poste', 'Région', 'Mois compte d\'emploi', 'Type', 'N° pièce', 'Montant (FCFA)', 'Observations', 'Saisi par'])
+        for q in qs:
+            w.writerow([q.date_piece.strftime('%d/%m/%Y'), q.poste.nom, q.poste.region or '', q.mois, q.get_type_piece_display(),
+                        q.numero_piece, q.montant, q.observations, getattr(q.saisi_par, 'nom_complet', '')])
+        log_user_action(user, "EXPORT_ABONNEMENTS", f"{qs.count()} pièces", request)
+        return reponse
+
+    agregat = qs.aggregate(total=Sum('montant'), nombre=Count('id'))
+    par_poste = list(qs.values('poste__nom', 'poste__region__nom', 'poste_id').annotate(
+        nombre=Count('id'), total=Sum('montant')).order_by('poste__region__nom', 'poste__nom'))
+    for ligne in par_poste:  # Ventilation du total par type de pièce
+        details = qs.filter(poste_id=ligne['poste_id']).values('type_piece').annotate(t=Sum('montant'))
+        ligne['quittances'] = sum(d['t'] for d in details if d['type_piece'] == 'quittance')
+        ligne['recus'] = sum(d['t'] for d in details if d['type_piece'] == 'recu')
+    total, nombre = agregat['total'] or 0, agregat['nombre'] or 0
+    page = Paginator(qs, 50).get_page(request.GET.get('page') or 1)
+    from accounts.models import Region  # Filtre région
+    parametres = request.GET.copy()
+    parametres.pop('page', None)  # Conserve les filtres dans les liens de pagination / export
+    return render(request, 'inventaire/liste_abonnements.html', {
+        'postes': postes, 'regions': Region.objects.order_by('nom'), 'f': f, 'page': page, 'par_poste': par_poste,
+        'total': total, 'nombre': nombre, 'nb_postes': len(par_poste), 'moyenne': int(total / nombre) if nombre else 0,
+        'types': TypePieceAbonnement.choices, 'parametres': parametres.urlencode(), 'peut_saisir': _peut_saisir(user),
+        'title': "Liste des abonnements"})

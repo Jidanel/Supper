@@ -991,6 +991,9 @@
                                     <a class="dropdown-item rounded" href="{% url 'inventaire:quittances_abonnement' %}">
                                         <i class="fas fa-id-card me-2 text-success"></i>{% trans "Quittances d'abonnement" %}
                                     </a>
+                                    <a class="dropdown-item rounded" href="{% url 'inventaire:liste_abonnements' %}">
+                                        <i class="fas fa-list me-2 text-info"></i>{% trans "Liste des abonnements" %}
+                                    </a>
                                     {% endif %}
                                     {% if user.peut_voir_liste_quittances_peage %}
                                     <a class="dropdown-item rounded" href="{% url 'inventaire:liste_quittancements' %}">
@@ -1764,6 +1767,9 @@
                     {% if user.peut_saisir_quittance_peage or user.peut_voir_liste_quittances_peage %}
                     <a class="dropdown-item" href="{% url 'inventaire:quittances_abonnement' %}">
                         <i class="fas fa-id-card me-2 text-success"></i>{% trans "Quittances d'abonnement" %}
+                    </a>
+                    <a class="dropdown-item" href="{% url 'inventaire:liste_abonnements' %}">
+                        <i class="fas fa-list me-2 text-info"></i>{% trans "Liste des abonnements" %}
                     </a>
                     {% endif %}
                     {% if user.peut_voir_liste_quittances_peage %}
