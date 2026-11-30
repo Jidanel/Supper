@@ -1400,20 +1400,10 @@
                                     <li>
                                         <i class="fas fa-ban text-danger"></i>
                                         <div>
-                                            <strong>Aujourd'hui (J) :</strong>
-                                            {{ "now"|date:"l d F Y" }}
-                                            <span class="badge bg-danger">Bloqué</span>
-                                            <br>
-                                            <small class="text-muted">Impossible de saisir le jour même</small>
-                                        </div>
-                                    </li>
-                                    <li>
-                                        <i class="fas fa-ban text-danger"></i>
-                                        <div>
                                             <strong>Dates futures :</strong>
                                             Impossible de saisir à l'avance
                                             <br>
-                                            <small class="text-muted">La recette du jour J est saisie le lendemain (J+1)</small>
+                                            <small class="text-muted">La recette ne peut être saisie que pour aujourd'hui ou une date passée</small>
                                         </div>
                                     </li>
                                 </ul>
@@ -1423,8 +1413,7 @@
                         <div class="alert alert-warning mt-3 mb-0">
                             <i class="fas fa-exclamation-triangle me-2"></i>
                             <strong>Pourquoi cette règle ?</strong>
-                            La recette d'une journée ne peut être consolidée qu'une fois la journée complètement terminée.
-                            C'est pourquoi la saisie pour le jour J est interdite.
+                            La recette d'un jour à venir n'existe pas encore : seule la saisie du jour J et des jours passés est possible.
                         </div>
                     </div>
                 </div>
@@ -1869,7 +1858,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 selectionHint.style.borderLeftColor = '#dc3545';
 
                 if (dateValidation.reason === 'future') {
-                    hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i><strong>Date non autorisée !</strong> Vous ne pouvez pas saisir une recette pour une date future. Sélectionnez aujourd'hui ou une date antérieure.';
+                    hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i><strong>Date non autorisée !</strong> Vous ne pouvez pas saisir une recette pour une date future. Sélectionnez aujourd\'hui ou une date antérieure.';
                 } else {
                     hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i>Format de date invalide.';
                 }
@@ -1883,7 +1872,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 selectionHint.classList.remove('selection-complete');
                 selectionHint.style.background = '#fef3c7';
                 selectionHint.style.borderLeftColor = '#f59e0b';
-                hintText.innerHTML = '<i class="fas fa-calendar-alt me-2"></i>Maintenant, sélectionnez une <strong>date</strong> (aujourd'hui ou antérieure).';
+                hintText.innerHTML = '<i class="fas fa-calendar-alt me-2"></i>Maintenant, sélectionnez une <strong>date</strong> (aujourd\'hui ou antérieure).';
             }
 
         } else if (!posteSelected && dateSelected) {
@@ -1956,7 +1945,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (dateValidation.reason === 'future') {
                     const dateMaxStr = dateMaxAutorisee.toLocaleDateString('fr-FR');
                     message += 'Vous ne pouvez pas saisir la recette pour cette date.\n';
-                    message += 'Saisie autorisée uniquement pour J-1 et avant.\n\n';
+                    message += 'Saisie autorisée jusqu\'au jour J inclus.\n\n';
                     message += 'Date maximale autorisée : ' + dateMaxStr;
                 } else if (dateValidation.reason === 'empty') {
                     message = '⚠️ Veuillez sélectionner une date.';
