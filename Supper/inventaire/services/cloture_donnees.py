@@ -176,12 +176,12 @@ def mois_avec_acct(type_poste, poste, mois_liste):
 
 def statut_complet(type_poste, poste, mois):
     """Statut d'un poste pour un mois : 'complet' si tous les jours sont renseignés (recettes pour le péage,
-    quittances journalières/décades) ET l'historique ACCT existe ; sinon 'en_cours'.
-    Retourne aussi le détail des manques pour l'affichage."""
+    quittances journalières/décades). L'historique ACCT est FACULTATIF : il n'entre plus dans le statut
+    (il reste signalé via 'acct_manquant' à titre purement informatif). Retourne aussi le détail des manques."""
     st = statut_a_jour(type_poste, poste, mois)
     acct = historique_acct(type_poste, poste, mois)
     st['acct_manquant'] = acct is None
-    st['complet'] = st['a_jour'] and acct is not None
+    st['complet'] = st['a_jour']  # Historique ACCT facultatif : jours recettes + quittances suffisent
     return st
 
 

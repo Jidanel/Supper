@@ -287,10 +287,11 @@ def cloture_defaillants(request):
     aujourdhui = timezone.localdate()
     # Critères cochés : recettes (péage), quittances, historique ACCT. Par défaut tous.
     valides = ('recettes', 'quittances', 'acct') if type_doc == 'compte_emploi' else ('quittances', 'acct')
+    defaut = ('recettes', 'quittances') if type_doc == 'compte_emploi' else ('quittances',)  # ACCT facultatif : décoché par défaut
     if request.GET.get('afficher') or request.GET.get('export'):
         criteres = [c for c in request.GET.getlist('critere') if c in valides]
     else:
-        criteres = list(valides)  # Premier affichage du formulaire : tout est coché
+        criteres = list(defaut)  # Premier affichage : recettes + quittances cochés, historique ACCT facultatif
 
     def _date(nom, defaut):  # Lecture d'une date AAAA-MM-JJ, valeur par défaut si absente/invalide
         try:

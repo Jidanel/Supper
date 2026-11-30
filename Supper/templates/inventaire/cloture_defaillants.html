@@ -70,7 +70,7 @@
         <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="critere" value="recettes" id="crR" {% if 'recettes' in criteres %}checked{% endif %}><label class="form-check-label" for="crR">Sans recettes</label></div>
         {% endif %}
         <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="critere" value="quittances" id="crQ" {% if 'quittances' in criteres %}checked{% endif %}><label class="form-check-label" for="crQ">Sans quittances</label></div>
-        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="critere" value="acct" id="crA" {% if 'acct' in criteres %}checked{% endif %}><label class="form-check-label" for="crA">Sans historique ou extrait de compte</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="critere" value="acct" id="crA" {% if 'acct' in criteres %}checked{% endif %}><label class="form-check-label" for="crA">Sans historique ou extrait de compte (facultatif)</label></div>
       </div>
       <div class="col-12 col-md-2 d-flex align-items-end"><div class="form-check mb-2">
         <input class="form-check-input" type="checkbox" name="detail" value="1" id="chkDetail" {% if avec_detail %}checked{% endif %}>
