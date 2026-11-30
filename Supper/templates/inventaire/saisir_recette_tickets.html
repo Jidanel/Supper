@@ -1236,12 +1236,12 @@
                                         <div class="alert alert-danger alert-sm mb-0 py-2">
                                             <i class="fas fa-exclamation-circle me-1"></i>
                                             <strong>Date non autorisée !</strong>
-                                            Vous ne pouvez pas saisir la recette du jour même.
+                                            Vous ne pouvez pas saisir une recette pour une date future.
                                         </div>
                                         {% else %}
                                         <div class="alert alert-info alert-sm mb-0 py-2">
                                             <i class="fas fa-info-circle me-1"></i>
-                                            Saisie autorisée du <strong>{{ date_max_autorisee|date:"d/m/Y" }}</strong> (J-1)
+                                            Saisie autorisée du <strong>{{ date_max_autorisee|date:"d/m/Y" }}</strong> (jour J)
                                             jusqu'au <strong>{{ date_min_affichee|date:"d/m/Y" }}</strong>
                                         </div>
                                         {% endif %}
@@ -1373,11 +1373,11 @@
                                     <li>
                                         <i class="fas fa-arrow-right text-success"></i>
                                         <div>
-                                            <strong>J-1 :</strong>
+                                            <strong>Jour J (aujourd'hui) :</strong>
                                             {{ date_max_autorisee|date:"l d F Y" }}
-                                            <span class="badge bg-success">Recommandé</span>
+                                            <span class="badge bg-success">Autorisé</span>
                                             <br>
-                                            <small class="text-muted">Saisir la recette de la veille</small>
+                                            <small class="text-muted">Saisir la recette du jour ou d'une date antérieure</small>
                                         </div>
                                     </li>
                                     <li>
@@ -1743,7 +1743,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // CORRECTION #1 : Utiliser une date JavaScript au lieu de chaînes
     // ===================================================================
 
-    // Date maximale autorisée (J-1) - PARSÉE CORRECTEMENT
+    // Date maximale autorisée (jour J) - PARSÉE CORRECTEMENT
     const dateMaxAutoriseeStr = '{{ date_max_autorisee|date:"Y-m-d" }}';
 
     // Créer un objet Date pour comparaison fiable
@@ -1752,10 +1752,9 @@ document.addEventListener('DOMContentLoaded', function() {
     if (dateMaxAutoriseeStr && dateMaxAutoriseeStr !== '' && dateMaxAutoriseeStr !== 'None') {
         dateMaxAutorisee = new Date(dateMaxAutoriseeStr + 'T00:00:00');
     } else {
-        // Fallback : calculer J-1 côté client
-        const aujourdhui = new Date();
-        dateMaxAutorisee = new Date(aujourdhui);
-        dateMaxAutorisee.setDate(dateMaxAutorisee.getDate() - 1);
+        // Fallback : jour J côté client
+        dateMaxAutorisee = new Date();
+        dateMaxAutorisee.setHours(0, 0, 0, 0);
     }
 
     // Date d'aujourd'hui pour comparaison
@@ -1870,7 +1869,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 selectionHint.style.borderLeftColor = '#dc3545';
 
                 if (dateValidation.reason === 'future') {
-                    hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i><strong>Date non autorisée !</strong> Vous ne pouvez pas saisir la recette pour le jour J ou dans le futur. Sélectionnez J-1 ou une date antérieure.';
+                    hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i><strong>Date non autorisée !</strong> Vous ne pouvez pas saisir une recette pour une date future. Sélectionnez aujourd'hui ou une date antérieure.';
                 } else {
                     hintText.innerHTML = '<i class="fas fa-exclamation-triangle me-2 text-danger"></i>Format de date invalide.';
                 }
@@ -1884,7 +1883,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 selectionHint.classList.remove('selection-complete');
                 selectionHint.style.background = '#fef3c7';
                 selectionHint.style.borderLeftColor = '#f59e0b';
-                hintText.innerHTML = '<i class="fas fa-calendar-alt me-2"></i>Maintenant, sélectionnez une <strong>date</strong> (J-1 ou antérieure).';
+                hintText.innerHTML = '<i class="fas fa-calendar-alt me-2"></i>Maintenant, sélectionnez une <strong>date</strong> (aujourd'hui ou antérieure).';
             }
 
         } else if (!posteSelected && dateSelected) {

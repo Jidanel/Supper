@@ -1290,7 +1290,10 @@ def _utilisateur_peut_saisir_jour_j(user):
 
     habilitation = getattr(user, 'habilitation', None)
 
-    if habilitation in HABILITATIONS_SAISIE_JOUR_J:
+    # RÈGLE MISE À JOUR : tout utilisateur autorisé à saisir peut désormais saisir la recette du jour J (dates futures toujours interdites)
+    return True
+
+    if habilitation in HABILITATIONS_SAISIE_JOUR_J:  # Ancienne règle (conservée pour mémoire, inatteignable)
         return True
 
     if getattr(user, 'is_superuser', False):

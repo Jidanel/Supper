@@ -1550,14 +1550,14 @@ class RecetteAvecTicketsForm(forms.ModelForm):
             self.fields['poste'].disabled = True
             self.fields['date'].disabled = True
         aujourd_hui = timezone.now().date()
-        date_max_autorisee = aujourd_hui - timedelta(days=1)
+        date_max_autorisee = aujourd_hui  # Saisie autorisée jusqu'au jour J inclus
 
         # Appliquer la limite max dans le widget HTML
         self.fields['date'].widget.attrs['max'] = date_max_autorisee.isoformat()
 
         # Message d'aide
         self.fields['date'].help_text = (
-            f"⚠️ Saisie autorisée uniquement pour J-1 et avant. "
+            f"Saisie autorisée jusqu'au jour J inclus. "
             f"Date maximale : {date_max_autorisee.strftime('%d/%m/%Y')}"
         )
 
@@ -1567,9 +1567,7 @@ class RecetteAvecTicketsForm(forms.ModelForm):
 
         RÈGLES :
         1. Date obligatoire
-        2. Date ne peut pas être aujourd'hui (J)
-        3. Date ne peut pas être dans le futur
-        4. Date doit être au maximum J-1
+        2. Date ne peut pas être dans le futur (le jour J est autorisé)
         """
         date_saisie = self.cleaned_data.get('date')
 
@@ -1577,30 +1575,13 @@ class RecetteAvecTicketsForm(forms.ModelForm):
             raise ValidationError("La date est obligatoire")
 
         aujourd_hui = timezone.now().date()
-        date_max_autorisee = aujourd_hui - timedelta(days=1)
 
-        # INTERDICTION : Date future
+        # INTERDICTION : Date future (le jour J est désormais autorisé)
         if date_saisie > aujourd_hui:
             raise ValidationError(
                 f"⛔ INTERDIT : Vous ne pouvez pas saisir une recette pour une date future. "
                 f"Date saisie : {date_saisie.strftime('%d/%m/%Y')} | "
                 f"Aujourd'hui : {aujourd_hui.strftime('%d/%m/%Y')}"
-            )
-
-        # INTERDICTION : Date du jour (J)
-        if date_saisie == aujourd_hui:
-            raise ValidationError(
-                f"⛔ INTERDIT : Vous ne pouvez pas saisir la recette du jour même (J). "
-                f"La saisie est autorisée uniquement à partir de J-1. "
-                f"Date minimale autorisée : {date_max_autorisee.strftime('%d/%m/%Y')}"
-            )
-
-        # INTERDICTION : Date > J-1
-        if date_saisie > date_max_autorisee:
-            raise ValidationError(
-                f"⛔ INTERDIT : Date trop récente. "
-                f"Date saisie : {date_saisie.strftime('%d/%m/%Y')} | "
-                f"Date maximale autorisée : {date_max_autorisee.strftime('%d/%m/%Y')} (J-1)"
             )
 
         # ✅ Date valide
