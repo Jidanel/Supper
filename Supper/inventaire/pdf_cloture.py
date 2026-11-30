@@ -233,7 +233,7 @@ def _tableau_b(lb, lignes, cle_collecte, st, colonnes=1, compact=False, avec_tot
     petit = compact or multi
     style = [('FONTSIZE', (0, 0), (-1, -1), taille), ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
              ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-             ('TOPPADDING', (0, 0), (-1, -1), 1.4 if multi else (1.2 if petit else 1)), ('BOTTOMPADDING', (0, 0), (-1, -1), 1.4 if multi else (1.2 if petit else 1))]
+             ('TOPPADDING', (0, 0), (-1, -1), 1.4 if multi else (0.2 if compact else 1)), ('BOTTOMPADDING', (0, 0), (-1, -1), 1.4 if multi else (0.2 if compact else 1))]
     for c in range(colonnes):  # Chaque bloc a sa propre grille et son en-tête grisé : les gouttières restent blanches
         d0, f0 = c * pas, c * pas + 3
         style += [('GRID', (d0, 0), (f0, -1), 0.5, colors.black), ('BACKGROUND', (d0, 0), (f0, 0), GRIS),
