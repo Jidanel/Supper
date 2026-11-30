@@ -92,7 +92,8 @@ def cloture_saisie(request, type_doc, poste_id, mois):
     valeurs = dict(calcule)
     if existante:  # On reprend les valeurs saisies à la version précédente
         deja = existante.donnees.get('manuel', {})
-        for cle in ('abonnements', 'nombre_pesees', 'nombre_infractions', 'emissions', 'rar_precedent'):
+        # Les abonnements du compte d'emploi viennent désormais des pièces saisies (quittances d'abonnement)
+        for cle in ('nombre_pesees', 'nombre_infractions', 'emissions', 'rar_precedent'):
             if cle in deja:
                 valeurs[cle] = deja[cle]
         if deja.get('rendement_n1'):  # 0 enregistré auparavant : on garde la valeur calculée

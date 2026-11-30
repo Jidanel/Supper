@@ -987,6 +987,11 @@
                                         <i class="fas fa-file-invoice-dollar me-2 text-primary"></i>{% trans "Saisir Quittance ou Reçu de versement" %}
                                     </a>
                                     {% endif %}
+                                    {% if user.peut_saisir_quittance_peage or user.peut_voir_liste_quittances_peage %}
+                                    <a class="dropdown-item rounded" href="{% url 'inventaire:quittances_abonnement' %}">
+                                        <i class="fas fa-id-card me-2 text-success"></i>{% trans "Quittances d'abonnement" %}
+                                    </a>
+                                    {% endif %}
                                     {% if user.peut_voir_liste_quittances_peage %}
                                     <a class="dropdown-item rounded" href="{% url 'inventaire:liste_quittancements' %}">
                                         <i class="fas fa-file-lines me-2 text-info"></i>{% trans "Liste Quittances ou Reçus de versement" %}
@@ -1754,6 +1759,11 @@
                     {% if user.peut_saisir_quittance_peage %}
                     <a class="dropdown-item" href="{% url 'inventaire:saisie_quittancement' %}">
                         <i class="fas fa-file-invoice-dollar me-2 text-primary"></i>{% trans "Saisir Quittance ou Reçu de versement" %}
+                    </a>
+                    {% endif %}
+                    {% if user.peut_saisir_quittance_peage or user.peut_voir_liste_quittances_peage %}
+                    <a class="dropdown-item" href="{% url 'inventaire:quittances_abonnement' %}">
+                        <i class="fas fa-id-card me-2 text-success"></i>{% trans "Quittances d'abonnement" %}
                     </a>
                     {% endif %}
                     {% if user.peut_voir_liste_quittances_peage %}

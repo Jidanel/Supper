@@ -185,6 +185,16 @@ def statut_complet(type_poste, poste, mois):
     return st
 
 
+def abonnements_mois(poste, mois):
+    """Pièces d'abonnement (quittances / reçus de versement) d'un poste de péage pour un mois : liste de lignes
+    {'date', 'numero', 'type', 'montant_collecte', 'montant_reverse'} et leur total en FCFA."""
+    from inventaire.models_cloture import QuittanceAbonnement  # Import local (évite les cycles)
+    lignes = [{'date': q.date_piece.isoformat(), 'numero': q.numero_piece, 'type': 'abonnement',
+               'montant_collecte': int(q.montant), 'montant_reverse': int(q.montant)}
+              for q in QuittanceAbonnement.objects.filter(poste=poste, mois=mois).order_by('date_piece', 'id')]
+    return lignes, sum(l['montant_reverse'] for l in lignes)
+
+
 def tableau_quittances(type_poste, poste, mois):
     """Lignes du tableau B : une par quittance du mois (type journalière/décade).
     Montant collecté = montant reversé = montant de la quittance."""
@@ -195,6 +205,9 @@ def tableau_quittances(type_poste, poste, mois):
         montant = int(q.montant if type_poste == 'peage' else q.montant_quittance)
         lignes.append({'date': q.date_quittancement.isoformat(), 'numero': q.numero_quittance,
                        'type': q.type_declaration, 'montant_collecte': montant, 'montant_reverse': montant})
+    if type_poste == 'peage':  # Quittances / reçus d'abonnement : lignes du tableau B, triées par date
+        lignes += abonnements_mois(poste, mois)[0]
+        lignes.sort(key=lambda l: (l['date'], l['numero']))
     return lignes
 
 
@@ -346,7 +359,7 @@ def preremplir_compte_emploi(poste, mois):
         'series_recu': _series_details(d['reapprov_recu']['details']),
         'series_cede': _series_details(d['reapprov_cede']['details']),
         'series_fin': series_au(poste, fin),  # Stock de fin = stock SUPPER à la fin du mois
-        'abonnements': 0,
+        'abonnements': abonnements_mois(poste, mois)[1],  # Somme des pièces d'abonnement saisies
         'rendement_n1': rendement_n1_peage(poste, mois),
     }
 
@@ -372,7 +385,8 @@ def calculer_compte_emploi(poste, mois, manuel):
 
     lignes_b = tableau_quittances('peage', poste, mois)
     total_reverse = sum(l['montant_reverse'] for l in lignes_b)
-    abonnements = int(manuel['abonnements'])
+    pieces_abo, total_abo = abonnements_mois(poste, mois)
+    abonnements = total_abo if pieces_abo else int(manuel['abonnements'])  # Pièces saisies prioritaires
     attendu = ligne(vendu)['valeur'] + abonnements  # Contrôle : reversé = vendu + abonnements
     rend = int(manuel['rendement_n1'])
     ecart = total_reverse - rend

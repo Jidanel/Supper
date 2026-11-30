@@ -37,7 +37,8 @@
         </div>
       </div>
       <div class="col-12 col-md-6"><label class="form-label">Abonnements du mois (FCFA)</label>
-        <input name="abonnements" class="form-control" value="{{ valeurs.abonnements }}"></div>
+        <input name="abonnements" class="form-control" value="{{ valeurs.abonnements }}" readonly>
+        <small class="text-muted">Somme des quittances / reçus d'abonnement saisis. <a href="{% url 'inventaire:quittances_abonnement' %}?poste={{ poste.pk }}&mois={{ mois }}">Saisir / modifier</a></small></div>
       <div class="col-12 col-md-6"><label class="form-label">Rendement N-1 (FCFA)</label>
         <input name="rendement_n1" class="form-control" value="{{ valeurs.rendement_n1 }}"></div>
     {% else %}
