@@ -194,8 +194,11 @@ def _tableau_b(lb, lignes, cle_collecte, st, colonnes=1, compact=False, avec_tot
     lignes_par_bloc = -(-n // colonnes) if n else 1  # Plafond de n / colonnes
     taille = 6.5 if colonnes >= 3 else (7 if (compact or colonnes > 1) else 7.5)
     th = ParagraphStyle('thB', parent=st['centre_gras'], fontSize=taille, leading=taille + 1.2)
-    en_tete = [Paragraph(x, th) for x in (lb[cle_collecte], lb['reverse'], lb['date_quitt'], lb['quittance'])]
-    en_tete = en_tete * colonnes + [Paragraph(lb['acct'], th), Paragraph(lb['ecart_acct'], th)]
+    en_tete_bloc = [Paragraph(x, th) for x in (lb[cle_collecte], lb['reverse'], lb['date_quitt'], lb['quittance'])]
+    multi = colonnes > 1  # Plusieurs blocs : une colonne « gouttière » vide les sépare pour qu'ils ne se collent pas
+    gouttiere = [''] if multi else []
+    pas = 4 + len(gouttiere)  # Largeur d'un bloc en colonnes (4 + gouttière éventuelle)
+    en_tete = (en_tete_bloc + gouttiere) * colonnes + [Paragraph(lb['acct'], th), Paragraph(lb['ecart_acct'], th)]
     data = [en_tete]
     for r in range(lignes_par_bloc):
         ligne = []
@@ -204,39 +207,47 @@ def _tableau_b(lb, lignes, cle_collecte, st, colonnes=1, compact=False, avec_tot
             if idx < n:
                 l = lignes[idx]
                 ligne += [_n(l.get('montant_collecte')), _n(l.get('montant_reverse')),
-                          _date_fr(l.get('date')), l.get('numero', '')]
+                          _date_fr(l.get('date')), l.get('numero', '')] + gouttiere
             else:
-                ligne += ['', '', '', '']
+                ligne += ['', '', '', ''] + gouttiere
         data.append(ligne + ['', ''])  # Colonnes ACCT / écart : vides hors ligne Total
     if avec_total:  # Total calculé sur toutes les quittances (même si le tableau est scindé en pages)
         base_total = lignes if lignes_total is None else lignes_total
         total = [_n(_somme(base_total, 'montant_collecte')), _n(_somme(base_total, 'montant_reverse')),
-                 lb['total'].upper(), '']
-        data.append(total + [''] * 4 * (colonnes - 1) + [_n(acct), _n(ecart)])
+                 lb['total'].upper(), ''] + gouttiere
+        data.append(total + [''] * pas * (colonnes - 1) + [_n(acct), _n(ecart)])
     if colonnes == 1 and not compact:  # Bloc à gauche de C (largeur_b), 6 colonnes
         f = largeur_b / (16.2 * cm)
         largeurs = [x * cm * f for x in (2.6, 2.6, 2.7, 3.2, 2.6, 2.5)]
     elif colonnes == 1:  # Pages 1 et 2 (plus de 15 quittances) : pleine largeur utile
         largeurs = [x * cm for x in (3.8, 3.6, 3.8, 4.8, 3.6, 3.6)]
-    else:  # Blocs côte à côte : 2 colonnes finales ACCT / écart de 2,4 cm
-        bloc = (26.6 * cm - 4.0 * cm) / colonnes
-        largeurs = [bloc * 0.22, bloc * 0.21, bloc * 0.26, bloc * 0.31] * colonnes + [2.0 * cm, 2.0 * cm]
+    else:  # Blocs côte à côte séparés par une gouttière de 0,4 cm ; 2 colonnes finales ACCT / écart de 2 cm
+        bloc = (26.6 * cm - 4.8 * cm - 0.4 * cm * colonnes) / colonnes
+        largeurs = ([bloc * 0.22, bloc * 0.21, bloc * 0.26, bloc * 0.31, 0.4 * cm]) * colonnes + [2.4 * cm, 2.4 * cm]
     t = Table(data, colWidths=largeurs, repeatRows=1, hAlign='LEFT')  # Aligné à gauche, sous le titre B
-    nb_col = 4 * colonnes + 2
-    style = [('GRID', (0, 0), (-1, -1), 0.5, colors.black), ('FONTSIZE', (0, 0), (-1, -1), taille),
-             ('BACKGROUND', (0, 0), (-1, 0), GRIS), ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+    nb_col = pas * colonnes + 2
+    petit = compact or multi
+    style = [('FONTSIZE', (0, 0), (-1, -1), taille), ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
              ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-             ('TOPPADDING', (0, 0), (-1, -1), 0.2 if (compact or colonnes > 1) else 1),
-             ('BOTTOMPADDING', (0, 0), (-1, -1), 0.2 if (compact or colonnes > 1) else 1)]
+             ('TOPPADDING', (0, 0), (-1, -1), 2.2 if multi else (1.2 if petit else 1)), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.2 if multi else (1.2 if petit else 1))]
+    for c in range(colonnes):  # Chaque bloc a sa propre grille et son en-tête grisé : les gouttières restent blanches
+        d0, f0 = c * pas, c * pas + 3
+        style += [('GRID', (d0, 0), (f0, -1), 0.5, colors.black), ('BACKGROUND', (d0, 0), (f0, 0), GRIS),
+                  ('ALIGN', (d0, 1), (d0 + 1, -1), 'RIGHT'), ('ALIGN', (d0 + 2, 1), (f0, -1), 'CENTER')]
+        if avec_total:
+            style += [('BACKGROUND', (d0, -1), (f0, -1), GRIS), ('FONTNAME', (d0, -1), (f0, -1), 'Helvetica-Bold')]
+    style += [('GRID', (nb_col - 2, 0), (nb_col - 1, -1), 0.5, colors.black),
+              ('BACKGROUND', (nb_col - 2, 0), (nb_col - 1, 0), GRIS), ('ALIGN', (nb_col - 2, 1), (nb_col - 1, -1), 'RIGHT')]
     if avec_total:
-        style += [('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'), ('BACKGROUND', (0, -1), (-1, -1), GRIS),
-                  ('SPAN', (2, -1), (3, -1)), ('ALIGN', (2, -1), (3, -1), 'CENTER')]  # « TOTAL » sur date + N°
-    if colonnes > 1:  # Marges latérales réduites pour que les N° de quittance tiennent dans leur cellule
+        style += [('FONTNAME', (nb_col - 2, -1), (nb_col - 1, -1), 'Helvetica-Bold'),
+                  ('BACKGROUND', (nb_col - 2, -1), (nb_col - 1, -1), GRIS),
+                  ('SPAN', (2, -1), (3, -1)), ('ALIGN', (2, -1), (3, -1), 'CENTER')]  # « TOTAL » sur date + N° du 1er bloc
+    if multi:  # Marges latérales réduites ; gouttières sans marge pour garder leur largeur
         style += [('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 2)]
-    for c in range(colonnes):  # Montants alignés à droite dans chaque bloc
-        style.append(('ALIGN', (4 * c, 1), (4 * c + 1, -1), 'RIGHT'))
-        style.append(('ALIGN', (4 * c + 2, 1), (4 * c + 3, -1), 'CENTER'))
-    style.append(('ALIGN', (nb_col - 2, 1), (nb_col - 1, -1), 'RIGHT'))
+        for c in range(colonnes):
+            style += [('LEFTPADDING', (c * pas + 4, 0), (c * pas + 4, -1), 0), ('RIGHTPADDING', (c * pas + 4, 0), (c * pas + 4, -1), 0)]
+    if not multi:  # Mode 1 bloc : alignements d'origine
+        style += [('ALIGN', (0, 1), (1, -1), 'RIGHT'), ('ALIGN', (2, 1), (3, -1), 'CENTER')]
     t.setStyle(TableStyle(style))
     return t
 
