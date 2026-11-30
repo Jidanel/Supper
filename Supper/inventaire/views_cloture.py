@@ -134,6 +134,8 @@ def cloture_saisie(request, type_doc, poste_id, mois):
                             details=json.dumps(manuel, default=str)[:1000], niveau="INFO")
             if type_doc == 'compte_emploi' and not donnees['controle_reverse_ok']:
                 messages.warning(request, "Attention : le total reversé diffère de (stock vendu + abonnements).")
+            if donnees.get('ecart_declare'):
+                messages.warning(request, f"Écart entre le montant quittancé et les recettes déclarées/payées : {donnees['ecart_declare']:+,} FCFA.".replace(',', ' '))
             if type_doc == 'compte_emploi' and donnees['fin_hors_base']:
                 messages.warning(request, "Attention : certaines séries du stock de fin ne figurent ni dans l'ouverture ni dans les approvisionnements du mois.")
             return redirect('inventaire:cloture_pdf', pk=cloture.pk)

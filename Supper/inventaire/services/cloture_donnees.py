@@ -369,6 +369,22 @@ def series_fin_disponibles(poste, mois):
     return series_au(poste, bornes_mois(mois)[1])
 
 
+def recettes_declarees_peage(poste, mois):
+    """Somme des recettes déclarées (saisies par le chef de poste) sur les jours du mois."""
+    from inventaire.models import RecetteJournaliere
+    debut, fin = bornes_mois(mois)
+    return int(RecetteJournaliere.objects.filter(poste=poste, date__gte=debut, date__lte=fin
+                                                 ).aggregate(t=Sum('montant_declare'))['t'] or 0)
+
+
+def amendes_payees_pesage(station, mois):
+    """Somme des amendes payées (recettes de pesage) dont la date de paiement tombe dans le mois."""
+    from inventaire.models_pesage import AmendeEmise
+    debut, fin = bornes_mois(mois)
+    return int(AmendeEmise.objects.filter(station=station, statut='paye', date_paiement__date__gte=debut,
+                                          date_paiement__date__lte=fin).aggregate(t=Sum('montant_amende'))['t'] or 0)
+
+
 def calculer_compte_emploi(poste, mois, manuel):
     """Dictionnaire FINAL du compte d'emploi. Le stock vendu est déduit des séries :
     vendu = (ouverture + approv + reçu) - cédé - fin."""
@@ -388,6 +404,8 @@ def calculer_compte_emploi(poste, mois, manuel):
     pieces_abo, total_abo = abonnements_mois(poste, mois)
     abonnements = total_abo if pieces_abo else int(manuel['abonnements'])  # Pièces saisies prioritaires
     attendu = ligne(vendu)['valeur'] + abonnements  # Contrôle : reversé = vendu + abonnements
+    declare = recettes_declarees_peage(poste, mois)  # Recettes déclarées du mois
+    quittance_recettes = total_reverse - sum(l['montant_reverse'] for l in lignes_b if l.get('type') == 'abonnement')  # Hors abonnements
     rend = int(manuel['rendement_n1'])
     ecart = total_reverse - rend
     pct = taux_pct(ecart, rend)
@@ -400,6 +418,8 @@ def calculer_compte_emploi(poste, mois, manuel):
         'reappro_cede': ligne(ced), 'stock_vendu': ligne(vendu), 'abonnements': abonnements,
         'stock_fin': ligne(fin), 'tableau_b': lignes_b, 'total_reverse': total_reverse,
         'controle_reverse_ok': total_reverse == attendu, 'ecart_controle': total_reverse - attendu,
+        'recettes_declarees': declare, 'quittance_recettes': quittance_recettes,
+        'ecart_declare': quittance_recettes - declare,  # Négatif = moins quittancé que déclaré
         'fin_hors_base': [list(i) for i in fin_hors_base],
         'rendement_n1': rend, 'ecart_rendement': ecart,
         'indice_pct': str(pct) if pct is not None else None,
@@ -449,6 +469,7 @@ def calculer_pv(station, mois, manuel):
     """Dictionnaire FINAL du PV : recouvré = total des quittances du mois."""
     lignes_b = tableau_quittances('pesage', station, mois)
     recouvre = sum(l['montant_reverse'] for l in lignes_b)
+    declare = amendes_payees_pesage(station, mois)  # Recettes de pesage (amendes payées) du mois
     rar = calculer_rar(manuel['emissions'], manuel['rar_precedent'], recouvre)  # émissions + RAR préc. - recouvré
     rend = int(manuel['rendement_n1'])
     ecart = recouvre - rend
@@ -460,6 +481,7 @@ def calculer_pv(station, mois, manuel):
         'mois': mois, 'poste': station.nom, 'poste_code': station.code,
         'nombre_pesees': int(manuel['nombre_pesees']), 'nombre_infractions': int(manuel['nombre_infractions']),
         'emissions': int(manuel['emissions']), 'rar_precedent': int(manuel['rar_precedent']),
+        'recettes_declarees': declare, 'quittance_recettes': recouvre, 'ecart_declare': recouvre - declare,
         'recouvre': recouvre, 'rar_mois': int(rar), 'tableau_b': lignes_b, 'total_reverse': recouvre,
         'rendement_n1': rend, 'ecart_rendement': ecart,
         'indice_pct': str(pct) if pct is not None else None,

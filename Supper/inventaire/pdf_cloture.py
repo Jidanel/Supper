@@ -42,6 +42,8 @@ L = {
         'rend_mois': 'Rendement du Mois de {mois}', 'rend_n1': 'Rendement du Mois {mois}',
         'ecart': 'Ecart', 'indice': "Indice d’Evolution", 'fait': 'Fait à {poste}, le {date}',
         'chef_poste': 'LE CHEF DE POSTE', 'chef_station': 'LE CHEF DE STATION',
+        'declare_ligne': 'Recettes déclarées : <b>{declare}</b> &nbsp;|&nbsp; Montant quittancé{hors} : <b>{quitt}</b> &nbsp;|&nbsp; Écart (Quittancé − Déclaré) : <b>{ecart}</b>',
+        'declare_ligne_pv': 'Amendes payées : <b>{declare}</b> &nbsp;|&nbsp; Montant quittancé : <b>{quitt}</b> &nbsp;|&nbsp; Écart (Quittancé − Payé) : <b>{ecart}</b>', 'hors_abo': ' (hors abonnements)',
         'fait_vierge': 'Fait à ______________________ le ______________________',
         'regisseur': 'Le Régisseur des Recettes', 'verif': 'Scanner pour vérifier ce document',
         'pesees': 'Nombre de Pesées', 'infra': "Nombre d'infractions", 'emis': 'Emissions du Mois',
@@ -64,6 +66,8 @@ L = {
         'rend_mois': 'Yield of {mois}', 'rend_n1': 'Yield of {mois}',
         'ecart': 'Gap', 'indice': 'Evolution index', 'fait': 'Done at {poste}, on {date}',
         'chef_poste': 'THE POST MANAGER', 'chef_station': 'THE STATION MANAGER',
+        'declare_ligne': 'Declared revenue: <b>{declare}</b> &nbsp;|&nbsp; Amount receipted{hors}: <b>{quitt}</b> &nbsp;|&nbsp; Gap (Receipted − Declared): <b>{ecart}</b>',
+        'declare_ligne_pv': 'Fines paid: <b>{declare}</b> &nbsp;|&nbsp; Amount receipted: <b>{quitt}</b> &nbsp;|&nbsp; Gap (Receipted − Paid): <b>{ecart}</b>', 'hors_abo': ' (excl. subscriptions)',
         'fait_vierge': 'Done at ______________________ on ______________________',
         'regisseur': 'The Revenue Collector', 'verif': 'Scan to verify this document',
         'pesees': 'Number of weighings', 'infra': 'Number of offences', 'emis': 'Fines issued',
@@ -229,7 +233,7 @@ def _tableau_b(lb, lignes, cle_collecte, st, colonnes=1, compact=False, avec_tot
     petit = compact or multi
     style = [('FONTSIZE', (0, 0), (-1, -1), taille), ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
              ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-             ('TOPPADDING', (0, 0), (-1, -1), 2.2 if multi else (1.2 if petit else 1)), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.2 if multi else (1.2 if petit else 1))]
+             ('TOPPADDING', (0, 0), (-1, -1), 1.4 if multi else (1.2 if petit else 1)), ('BOTTOMPADDING', (0, 0), (-1, -1), 1.4 if multi else (1.2 if petit else 1))]
     for c in range(colonnes):  # Chaque bloc a sa propre grille et son en-tête grisé : les gouttières restent blanches
         d0, f0 = c * pas, c * pas + 3
         style += [('GRID', (d0, 0), (f0, -1), 0.5, colors.black), ('BACKGROUND', (d0, 0), (f0, 0), GRIS),
@@ -317,6 +321,16 @@ def _pied_factory(lb):
     return pied
 
 
+def _ligne_ecart_declare(lb, d, st, pesage=False):
+    """Ligne sous le tableau B : recettes déclarées, montant quittancé et écart (rouge si négatif, vert si positif)."""
+    ecart = int(d.get('ecart_declare') or 0)
+    couleur = '#b00020' if ecart < 0 else ('#0a7a2f' if ecart > 0 else '#000000')
+    modele = lb['declare_ligne_pv'] if pesage else lb['declare_ligne']
+    texte = modele.format(declare=_n(d.get('recettes_declarees')), quitt=_n(d.get('quittance_recettes')),
+                          hors='' if pesage else lb['hors_abo'], ecart=f'<font color="{couleur}">{ecart:+,}</font>'.replace(',', ' '))
+    return Paragraph(texte, ParagraphStyle('ecartdecl', parent=st['section'], fontSize=7.5, leading=9, spaceBefore=2, spaceAfter=2))
+
+
 def pdf_compte_emploi(cloture, url_verif, langue='fr', buffer=None):
     """PDF du compte d'emploi (paysage), calqué sur le modèle, à partir des données FIGÉES."""
     from inventaire.views_rapports import creer_entete_bilingue  # En-tête + logo DGI du dépôt
@@ -357,6 +371,8 @@ def pdf_compte_emploi(cloture, url_verif, langue='fr', buffer=None):
         ('TOPPADDING', (0, 0), (-1, -1), 0.8), ('BOTTOMPADDING', (0, 0), (-1, -1), 0.8)]))
 
     mode, bloc_b = _blocs_quittances(lb, d, 'collecte', st, lb['B'], True)
+    if 'ecart_declare' in d:  # Documents générés avant cette évolution : pas de ligne
+        bloc_b = [*bloc_b, _ligne_ecart_declare(lb, d, st)]
     sig_chef = [(None, '', None), (lb['chef_poste'], d['signataire_nom'], None)]
     if mode == 1:  # Peu de quittances : B à gauche, C à droite, puis signature du chef de poste
         milieu = [Table([[bloc_b, [Paragraph(lb['C'], st['section']), _tableau_c(lb, d, mois, st, largeur=10.0 * cm)]]],
@@ -364,7 +380,13 @@ def pdf_compte_emploi(cloture, url_verif, langue='fr', buffer=None):
                                                                ('LEFTPADDING', (0, 0), (-1, -1), 0)]),
                   Spacer(1, 0.4 * cm), _ligne_signatures(lb, st, [(None, '', None), (None, '', None),
                                                                   (lb['chef_poste'], d['signataire_nom'], None)])]
-    else:  # B en 2 blocs ou sur 2 pages : C à gauche, puis la signature TOUT EN BAS, sous tous les éléments
+    elif mode != 'pages':  # B en 2 ou 3 blocs : C à gauche et signature du chef de poste à droite, sur la même page 1
+        signature = _ligne_signatures(lb, st, [(lb['chef_poste'], d['signataire_nom'], None)], largeur=8.2 * cm)
+        milieu = [*bloc_b, Spacer(1, 0.2 * cm),
+                  Table([[[Paragraph(lb['C'], st['section']), _tableau_c(lb, d, mois, st, largeur=16.0 * cm)], signature]],
+                        colWidths=[18.4 * cm, 8.2 * cm], style=[('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                                                               ('LEFTPADDING', (0, 0), (-1, -1), 0)])]
+    else:  # Plus de 15 quittances (2 pages) : C à gauche, puis la signature TOUT EN BAS, sous tous les éléments
         milieu = [*bloc_b, Spacer(1, 0.2 * cm), Paragraph(lb['C'], st['section']),
                   _tableau_c(lb, d, mois, st, largeur=20.0 * cm), Spacer(1, 0.1 * cm),
                   _ligne_signatures(lb, st, [(None, '', None), (None, '', None),
@@ -407,6 +429,8 @@ def pdf_pv(cloture, url_verif, langue='fr', buffer=None):
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
 
     mode, bloc_b = _blocs_quittances(lb, d, 'collecte_pv', st, lb['Bpv'], False)
+    if 'ecart_declare' in d:
+        bloc_b = [*bloc_b, _ligne_ecart_declare(lb, d, st, pesage=True)]
     signatures = [(lb['regisseur'], d['signataire_nom'], None), (lb['chef_station'], d.get('chef_station_nom', ''), None)]
     if mode == 1:  # Peu de quittances : B à gauche, C à droite, puis régisseur | espace | chef de station
         milieu = [Table([[bloc_b, [Paragraph(lb['C'], st['section']), _tableau_c(lb, d, mois, st, largeur=10.0 * cm)]]],
