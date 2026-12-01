@@ -9,6 +9,7 @@ from django.contrib import messages  # Messages utilisateur
 from django.contrib.auth.decorators import login_required  # Accès authentifié
 from django.db import transaction  # Création de version atomique
 from django.http import HttpResponse  # Réponses fichier
+from django.views.decorators.http import require_POST  # Impression : POST uniquement
 from django.shortcuts import render, redirect, get_object_or_404  # Raccourcis
 from django.urls import reverse  # URL inverses
 from django.utils import timezone  # Horodatage
@@ -163,6 +164,51 @@ def _lire_formulaire(post, type_doc):
         return {'abonnements': entier('abonnements'), 'rendement_n1': entier('rendement_n1')}
     return {k: entier(k) for k in ('nombre_pesees', 'nombre_infractions', 'emissions',
                                    'rar_precedent', 'rendement_n1')}
+
+
+@login_required
+@require_POST
+def cloture_imprimer(request, type_doc, poste_id, mois):
+    """Bouton « Imprimer » : génère en un geste le document À JOUR (valeurs pré-remplies, dernières données) et ouvre le PDF.
+    Si le document est signé, c'est la version signée qui s'ouvre. Pensé pour le mobile (un seul appui)."""
+    user = request.user
+    poste = get_object_or_404(Poste, id=poste_id)
+    if type_doc not in TYPES or not _autorise(user, type_doc, poste):
+        messages.error(request, "Accès refusé.")
+        return redirect('common:dashboard')
+    existante = _derniere_version(poste, type_doc, mois)
+    if existante and existante.statut == StatutCloture.SIGNE:  # Verrouillé : on ouvre simplement la version signée
+        return redirect('inventaire:cloture_pdf', pk=existante.pk)
+    calcule = cd.preremplir_compte_emploi(poste, mois) if type_doc == 'compte_emploi' else cd.preremplir_pv(poste, mois)
+    valeurs = dict(calcule)
+    if existante:  # Reprise des éléments saisis à la version précédente (comme dans le formulaire)
+        deja = existante.donnees.get('manuel', {})
+        for cle in ('nombre_pesees', 'nombre_infractions', 'emissions', 'rar_precedent'):
+            if cle in deja:
+                valeurs[cle] = deja[cle]
+        if deja.get('rendement_n1'):
+            valeurs['rendement_n1'] = deja['rendement_n1']
+    try:
+        if type_doc == 'compte_emploi':
+            manuel = {**{k: [list(i) for i in calcule[k]] for k in (
+                'series_ouverture', 'series_approv', 'series_recu', 'series_cede', 'series_fin')},
+                'abonnements': int(valeurs.get('abonnements') or 0), 'rendement_n1': int(valeurs.get('rendement_n1') or 0)}
+        else:
+            manuel = {k: int(valeurs.get(k) or 0) for k in ('nombre_pesees', 'nombre_infractions', 'emissions', 'rar_precedent', 'rendement_n1')}
+    except (TypeError, ValueError):
+        messages.error(request, "Valeurs pré-remplies invalides : ouvrez le formulaire pour les corriger.")
+        return redirect('inventaire:cloture_saisie', type_doc=type_doc, poste_id=poste.pk, mois=mois)
+    with transaction.atomic():
+        if existante:
+            existante.statut = StatutCloture.REMPLACE
+            existante.save(update_fields=['statut'])
+        donnees = (cd.calculer_compte_emploi(poste, mois, manuel) if type_doc == 'compte_emploi' else cd.calculer_pv(poste, mois, manuel))
+        cloture = ClotureMensuelle.objects.create(
+            poste=poste, type_document=type_doc, mois=mois, version=(existante.version + 1) if existante else 1, donnees=donnees,
+            signataire_nom=donnees['signataire_nom'], signataire_fonction=donnees['signataire_fonction'], genere_par=user)
+    log_user_action(user=user, action="GENERATION_CLOTURE", description=f"{type_doc} {poste.nom} {mois} v{cloture.version} (bouton Imprimer)",
+                    details=json.dumps(manuel, default=str)[:1000], niveau="INFO")
+    return redirect('inventaire:cloture_pdf', pk=cloture.pk)
 
 
 @login_required

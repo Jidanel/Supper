@@ -763,6 +763,7 @@ pesage_patterns = [
     path('cloture/defaillants/', views_cloture.cloture_defaillants, name='cloture_defaillants'),
     path('cloture/<str:type_doc>/<int:poste_id>/<str:mois>/', views_cloture.cloture_saisie, name='cloture_saisie'),
     path('cloture/pdf/<int:pk>/', views_cloture.cloture_pdf, name='cloture_pdf'),
+    path('cloture/imprimer/<str:type_doc>/<int:poste_id>/<str:mois>/', views_cloture.cloture_imprimer, name='cloture_imprimer'),
     # ===================================================================
     # API ENDPOINTS
     # ===================================================================

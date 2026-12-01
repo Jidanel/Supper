@@ -12,6 +12,7 @@
     @media (max-width: 991px)  { .cl-table { font-size: .85rem; } }
     @media (max-width: 767px)  { .cl-table { font-size: .8rem; } .cl-head { padding: .9rem; } }
     @media (max-width: 575px)  { .cl-table th:nth-child(3), .cl-table td:nth-child(3) { display: none; } }
+    @media (max-width: 767px)  { .cl-table td .btn { padding: .55rem .8rem; font-size: .9rem; margin: 2px 0; } .cl-print { width: 100%; } .cl-table td form { display: block !important; } }
     @media print { .no-print { display: none !important; } }
 </style>
 {% endblock %}
@@ -57,7 +58,11 @@
                     {% if l.statut.quittances_manquantes %}<div><strong>Jours sans quittance ({{ l.statut.quittances_manquantes|length }} j) :</strong> {{ l.statut.quittances_txt }}</div>{% endif %}
                   {% endif %}
                   {% if l.statut.acct_manquant %}<div class="text-muted small">Historique ou extrait de compte : non enregistré (facultatif)</div>{% endif %}</td>
-              <td>
+              <td class="text-nowrap">
+                {# Imprimer : génère la version à jour et ouvre le PDF en un seul appui (idéal sur mobile) #}
+                <form method="post" action="{% url 'inventaire:cloture_imprimer' type_doc l.poste.id mois %}" target="_blank" class="d-inline">
+                  {% csrf_token %}<button class="btn btn-sm btn-success cl-print"><i class="fas fa-print me-1"></i>Imprimer</button>
+                </form>
                 <a class="btn btn-sm btn-primary" href="{% url 'inventaire:cloture_saisie' type_doc l.poste.id mois %}">
                   {% if l.cloture %}Modifier / régénérer{% else %}Générer{% endif %}</a>
                 {% if l.cloture %}
