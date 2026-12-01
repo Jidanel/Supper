@@ -29,11 +29,19 @@ def _refuser(request):
 
 
 def _date_effet(texte):
-    """Lit une date AAAA-MM-JJ ; retourne la date du jour si le champ est vide ou invalide."""
+    """Lit une date AAAA-MM-JJ ; une date invalide est refusée (message clair) au lieu d'être remplacée."""
     try:
         return datetime.date.fromisoformat((texte or '').strip())
     except ValueError:
-        return timezone.localdate()
+        raise ValueError("Date d'effet invalide.")
+
+
+def _date_affichee(texte):
+    """Date à réafficher dans le formulaire : la date saisie si valide, sinon le 1er du mois en cours."""
+    try:
+        return datetime.date.fromisoformat((texte or '').strip())
+    except ValueError:
+        return gs.date_effet_imposee()
 
 
 @login_required
@@ -47,12 +55,12 @@ def banque_gel(request):
     source = postes.filter(pk=donnees.get('poste') or 0).first()  # Poste dont on veut geler le stock
     contexte = {'postes': postes, 'source': source, 'couleurs': CouleurTicket.objects.all().order_by('libelle_affichage'),
                 'lignes_gel': [], 'lignes_degel': [], 'motif': donnees.get('motif', ''),
-                'date_effet': gs.date_effet_imposee(),  # Imposée : 1er du mois en cours
-                'destination_id': donnees.get('destination', ''), 'title': 'Banque de gel'}
+                'date_effet': _date_affichee(donnees.get('date_effet')),  # Choisie (défaut : 1er du mois)
+                'destination_id': donnees.get('destination', ''), 'aujourdhui': timezone.localdate().isoformat(), 'title': 'Banque de gel'}
 
     if request.method == 'POST':
         action = donnees.get('action')  # 'geler' ou 'degeler'
-        date_effet = gs.date_effet_imposee()  # La date d'effet n'est plus choisie : 1er du mois en cours
+        date_effet = _date_effet(donnees.get('date_effet')) if donnees.get('date_effet') else gs.date_effet_imposee()  # Date d'effet choisie
         try:
             if action == 'geler':
                 contexte['lignes_gel'], plages = _lignes(donnees, 'gel')

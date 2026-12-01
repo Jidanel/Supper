@@ -34,9 +34,8 @@ def _verifier_date(poste, date_effet):
 
 
 def date_effet_imposee():
-    """RÈGLE : toute correction (gel, dégel, suppression...) prend effet le 1er jour du mois en cours (00:00).
-    Seuls les chargements de l'Imprimerie Nationale et les transferts directs entre postes sont des mouvements réels
-    datés du jour. L'utilisateur ne choisit donc plus la date d'effet."""
+    """Date d'effet PAR DÉFAUT d'une correction (gel, dégel) : le 1er jour du mois en cours (00:00).
+    Pour le gel et le dégel, l'utilisateur peut choisir une autre date (jamais dans le futur, jamais dans un mois signé)."""
     return debut_du_mois(timezone.localdate())
 
 
@@ -93,7 +92,7 @@ def geler(poste, plages, date_effet, motif, user):
     motif = _motif(motif)
     if not plages:
         raise GelError("Indiquez au moins une série à geler.")
-    date_effet = date_effet_imposee()  # Toujours le 1er du mois en cours
+    date_effet = date_effet or date_effet_imposee()  # Date d'effet choisie (défaut : 1er du mois en cours)
     _verifier_date(poste, date_effet)  # Pas de futur ni de mois signé
     creees = []
     for couleur, p, d in plages:
@@ -134,7 +133,7 @@ def degeler(destination, selections, date_effet, motif, user):
     motif = _motif(motif)
     if not selections:
         raise GelError("Indiquez au moins une série à dégeler.")
-    date_effet = date_effet_imposee()  # Toujours le 1er du mois en cours
+    date_effet = date_effet or date_effet_imposee()  # Date d'effet choisie (défaut : 1er du mois en cours)
     _verifier_date(destination, date_effet)  # Pas de futur ni de mois signé
     degeles = []
     for couleur, p, d in selections:
