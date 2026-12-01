@@ -191,7 +191,7 @@ def abonnements_mois(poste, mois):
     from inventaire.models_cloture import QuittanceAbonnement  # Import local (évite les cycles)
     lignes = [{'date': q.date_piece.isoformat(), 'numero': q.numero_piece, 'type': 'abonnement',
                'montant_collecte': int(q.montant), 'montant_reverse': int(q.montant)}
-              for q in QuittanceAbonnement.objects.filter(poste=poste, mois=mois).order_by('date_piece', 'id')]
+              for q in QuittanceAbonnement.objects.filter(poste=poste, mois=mois).exclude(image_piece='').exclude(image_piece__isnull=True).order_by('date_piece', 'id')]  # Image obligatoire : sans image, la pièce n'est pas retenue
     return lignes, sum(l['montant_reverse'] for l in lignes)
 
 
@@ -200,8 +200,12 @@ def tableau_quittances(type_poste, poste, mois):
     Montant collecté = montant reversé = montant de la quittance."""
     debut, fin = bornes_mois(mois)
     lignes = []
+    # SÉLECTION PAR DATES DE RECETTES (jamais par date de reversement ni par le champ « mois » saisi) :
+    #   journalière -> sa date de recette est dans le mois ; décade -> sa dernière journée de recette est dans le mois.
     for q in _quittances_periode(type_poste, poste, debut, fin).filter(
-            Q(mois=mois) | Q(mois='')).order_by('date_quittancement', 'id'):
+            Q(type_declaration='journaliere') |
+            Q(type_declaration='decade', date_fin_decade__gte=debut, date_fin_decade__lte=fin)
+    ).order_by('date_quittancement', 'id'):
         montant = int(q.montant if type_poste == 'peage' else q.montant_quittance)
         lignes.append({'date': q.date_quittancement.isoformat(), 'numero': q.numero_quittance,
                        'type': q.type_declaration, 'montant_collecte': montant, 'montant_reverse': montant})
