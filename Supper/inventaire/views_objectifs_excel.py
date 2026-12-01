@@ -74,7 +74,7 @@ def _choisir_feuilles(wb, type_poste):
     return ordre
 
 
-def _lire_excel(fichier, type_poste):
+def _lire_excel(fichier, type_poste, mois_mot=None):
     """Lit le fichier et renvoie (lignes[{nom, montant}], erreur). Colonne nom : 'Poste/Station' ; montant : 'NOUVEL OBJECTIF'
     (à défaut, une colonne contenant 'objectif')."""
     import openpyxl  # Import local : lib lourde
@@ -91,8 +91,14 @@ def _lire_excel(fichier, type_poste):
             n = next((k for k, c in enumerate(cles) if ('POSTE' in c or 'STATION' in c) and len(c) <= 40), None)
             if n is None:
                 continue
-            m = next((k for k, c in enumerate(cles) if 'NOUVEL' in c and 'OBJECTIF' in c), None)
-            if m is None:
+            m = None
+            if mois_mot:  # Import mensuel : colonne « Objectif <mois> » (ex. OBJECTIF DECEMBRE 2026)
+                m = next((k for k, c in enumerate(cles) if 'OBJECTIF' in c and mois_mot in c and 'PART' not in c), None)
+                if m is None:
+                    continue  # Cette ligne n'est pas l'en-tête cherché
+            if m is None and not mois_mot:
+                m = next((k for k, c in enumerate(cles) if 'NOUVEL' in c and 'OBJECTIF' in c), None)
+            if m is None and not mois_mot:
                 m = next((k for k, c in enumerate(cles) if 'OBJECTIF' in c), None)
             if m is not None:
                 ws, col_nom, col_montant, ligne_entete = feuille, n, m, i

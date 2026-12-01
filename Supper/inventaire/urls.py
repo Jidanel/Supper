@@ -12,6 +12,7 @@ from . import views_csp
 from . import views_coherence
 from . import views_rapport_reversement
 from . import views_objectifs_excel  # Import Excel + impression des objectifs
+from . import views_suivi_objectifs  # Suivi des recettes par rapport aux objectifs
 from . import views_abonnements  # Quittances / reçus d'abonnement
 from . import views_import
 from . import views_classement
@@ -223,6 +224,8 @@ urlpatterns = [
     path('abonnements/<int:pk>/supprimer/', views_abonnements.supprimer_quittance_abonnement, name='supprimer_quittance_abonnement'),
     path('objectifs-annuels/import/', views_objectifs_excel.import_objectifs, name='import_objectifs'),
     path('objectifs-annuels/imprimer/', views_objectifs_excel.imprimer_objectifs, name='imprimer_objectifs'),
+    path('objectifs-suivi/', views_suivi_objectifs.suivi_objectifs, name='suivi_objectifs'),
+    path('objectifs-suivi/import/', views_suivi_objectifs.import_objectifs_mensuels, name='import_objectifs_mensuels'),
     path('objectifs-annuels/dupliquer/',
          views.dupliquer_objectifs_annee,
          name='dupliquer_objectifs'),

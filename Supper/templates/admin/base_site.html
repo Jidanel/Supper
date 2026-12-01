@@ -974,6 +974,9 @@
                                         <i class="fas fa-bullseye me-2 text-danger"></i>{% trans "Objectifs Annuels" %}
                                     </a>
                                     {% endif %}
+{% if user.peut_voir_objectifs_peage %}
+<a class="dropdown-item rounded" href="{% url 'inventaire:suivi_objectifs' %}"><i class="fas fa-chart-line me-2 text-success"></i>{% trans "Suivi des objectifs" %}</a>
+{% endif %}
                                     {% endif %}
                                 </div>
 
@@ -1076,6 +1079,9 @@
                                         <i class="fas fa-bullseye me-2 text-teal"></i>{% trans "Objectifs Annuels" %}
                                     </a>
                                     {% endif %}
+{% if user.peut_voir_objectifs_pesage %}
+<a class="dropdown-item rounded" href="{% url 'inventaire:suivi_objectifs' %}"><i class="fas fa-chart-line me-2 text-success"></i>{% trans "Suivi des objectifs" %}</a>
+{% endif %}
                                     <hr class="my-2">
                                     {% endif %}
 
@@ -1755,6 +1761,9 @@
                         <i class="fas fa-bullseye me-2 text-danger"></i>{% trans "Objectifs Annuels" %}
                     </a>
                     {% endif %}
+{% if user.peut_voir_objectifs_peage %}
+<a class="dropdown-item" href="{% url 'inventaire:suivi_objectifs' %}"><i class="fas fa-chart-line me-2 text-success"></i>{% trans "Suivi des objectifs" %}</a>
+{% endif %}
                     {% endif %}
                     <!-- Quittances -->
                     {% if user.peut_saisir_quittance_peage or user.peut_voir_liste_quittances_peage or user.peut_comptabiliser_quittances_peage %}
@@ -1842,6 +1851,9 @@
                         <i class="fas fa-bullseye me-2 text-teal"></i>{% trans "Objectifs Annuels" %}
                     </a>
                     {% endif %}
+{% if user.peut_voir_objectifs_pesage %}
+<a class="dropdown-item" href="{% url 'inventaire:suivi_objectifs' %}"><i class="fas fa-chart-line me-2 text-success"></i>{% trans "Suivi des objectifs" %}</a>
+{% endif %}
                     {% endif %}
                     <!-- Validation -->
                     {% if user.peut_valider_paiement_amende %}
