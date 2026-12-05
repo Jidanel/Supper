@@ -86,17 +86,17 @@ def _export_xlsx(etat, debut, fin, base, jour):
     ws.title = "Suivi des objectifs"
     ws.append([f"Suivi des objectifs du {debut:%d/%m/%Y} au {fin:%d/%m/%Y} (base {base})"])
     ws['A1'].font = Font(bold=True)
-    ws.append(['Type', 'Région', 'Poste / station', 'Objectif période', 'Réalisé', f'Réalisation du {jour:%d/%m/%Y}', 'Nature (jour)', 'dont quittances', 'dont recettes saisies',
-               'Reste', 'Taux %', 'Source', 'Objectif annuel', 'Réalisé depuis le 1er janvier', 'Taux annuel %'])
+    ws.append(['Type', 'Région', 'Poste / station', 'Objectif période', f'Réalisation du {jour:%d/%m/%Y}', 'Nature (jour)', 'Réalisation de la période',
+               'Reste à réaliser', 'Taux %', 'dont quittances', 'dont recettes saisies', 'Source', 'Objectif annuel', 'Réalisé depuis le 1er janvier', 'Taux annuel %'])
     for c in ws[2]:
         c.font = Font(bold=True)
     for l in etat['lignes']:
-        ws.append([l['type'], l['region'], l['poste'].nom, int(l['objectif']), int(l['realise']), int(l['realise_jour']), l['mode_jour_libelle'], int(l['realise_quittance']),
-                   int(l['realise_recettes']), int(l['reste']), round(l['taux'], 1), l['source_libelle'], int(l['objectif_annuel']),
-                   int(l['realise_annee']), round(l['taux_annuel'], 1)])
+        ws.append([l['type'], l['region'], l['poste'].nom, int(l['objectif']), int(l['realise_jour']), l['mode_jour_libelle'], int(l['realise']),
+                   int(l['reste']), round(l['taux'], 1), int(l['realise_quittance']), int(l['realise_recettes']), l['source_libelle'],
+                   int(l['objectif_annuel']), int(l['realise_annee']), round(l['taux_annuel'], 1)])
     for nom, t in list(etat['par_type'].items()) + [('TOTAL', etat['total'])]:
-        ws.append([nom.upper(), '', '', int(t['objectif']), int(t['realise']), int(t['realise_jour']), '', int(t['realise_quittance']), int(t['realise_recettes']),
-                   int(t['reste']), round(t['taux'], 1), '', int(t['objectif_annuel']), int(t['realise_annee']), round(t['taux_annuel'], 1)])
+        ws.append([nom.upper(), '', '', int(t['objectif']), int(t['realise_jour']), '', int(t['realise']), int(t['reste']), round(t['taux'], 1),
+                   int(t['realise_quittance']), int(t['realise_recettes']), '', int(t['objectif_annuel']), int(t['realise_annee']), round(t['taux_annuel'], 1)])
         for c in ws[ws.max_row]:
             c.font = Font(bold=True)
     for col, w in zip('ABCDEFGHIJKLMNO', (9, 14, 28, 16, 16, 18, 26, 16, 18, 16, 9, 20, 16, 22, 12)):

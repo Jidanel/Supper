@@ -68,10 +68,10 @@
     <div class="table-responsive">
       <table class="table table-sm mb-0">
         <thead><tr>
-          <th>{% trans "Poste / station" %}</th><th class="text-end">{% trans "Objectif période" %}</th><th class="text-end">{% trans "Réalisé" %}</th>
-          <th class="text-end">{% trans "Réalisation du" %} {{ jour|date:"d/m" }}</th>
-          <th class="text-end">{% trans "dont quittances" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th class="text-end">{% trans "Reste" %}</th>
-          <th style="min-width:120px">{% trans "Taux" %}</th><th>{% trans "Source" %}</th>
+          <th>{% trans "Poste / station" %}</th><th class="text-end">{% trans "Objectif période" %}</th>
+          <th class="text-end">{% trans "Réalisation du" %} {{ jour|date:"d/m" }}</th><th class="text-end">{% trans "Réalisation de la période" %}</th>
+          <th class="text-end">{% trans "Reste à réaliser" %}</th><th style="min-width:120px">{% trans "Taux" %}</th>
+          <th class="text-end">{% trans "dont quittances" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th>{% trans "Source" %}</th>
           <th class="text-end">{% trans "Objectif annuel" %}</th><th class="text-end">{% trans "Depuis 1er janv." %}</th><th class="text-end">{% trans "Taux annuel" %}</th></tr></thead>
         <tbody>
         {% for l in etat.lignes %}
@@ -80,13 +80,13 @@
           <tr>
             <td>{{ l.poste.nom }} <span class="text-muted small">{{ l.region }}</span></td>
             <td class="text-end">{{ l.objectif|floatformat:0|format_milliers }}</td>
-            <td class="text-end"><strong>{{ l.realise|floatformat:0|format_milliers }}</strong></td>
             <td class="text-end" title="{{ l.mode_jour_libelle }}">{{ l.realise_jour|floatformat:0|format_milliers }}{% if l.mode_jour == 'estime' %} <span class="text-muted small">≈</span>{% endif %}</td>
-            <td class="text-end">{{ l.realise_quittance|floatformat:0|format_milliers }}</td>
-            <td class="text-end">{{ l.realise_recettes|floatformat:0|format_milliers }}</td>
+            <td class="text-end"><strong>{{ l.realise|floatformat:0|format_milliers }}</strong></td>
             <td class="text-end">{{ l.reste|floatformat:0|format_milliers }}</td>
             <td><span class="{% if l.taux >= 100 %}so-bon{% elif l.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ l.taux|floatformat:1 }} %</span>
               <div class="so-barre"><div style="width: {% if l.taux > 100 %}100{% else %}{{ l.taux|floatformat:0 }}{% endif %}%; background: {% if l.taux >= 100 %}#0a7a2f{% elif l.taux >= 70 %}#e8a317{% else %}#c62828{% endif %};"></div></div></td>
+            <td class="text-end">{{ l.realise_quittance|floatformat:0|format_milliers }}</td>
+            <td class="text-end">{{ l.realise_recettes|floatformat:0|format_milliers }}</td>
             <td class="small">{{ l.source_libelle }}</td>
             <td class="text-end">{{ l.objectif_annuel|floatformat:0|format_milliers }}</td>
             <td class="text-end">{{ l.realise_annee|floatformat:0|format_milliers }}</td>
@@ -95,9 +95,10 @@
         {% endfor %}
         </tbody>
         <tfoot><tr class="so-tot"><td>{% trans "TOTAL RÉGIE" %} ({{ etat.total.nb }})</td><td class="text-end">{{ etat.total.objectif|floatformat:0|format_milliers }}</td>
-          <td class="text-end">{{ etat.total.realise|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_jour|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td>
-          <td class="text-end">{{ etat.total.realise_recettes|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.reste|floatformat:0|format_milliers }}</td>
-          <td class="{% if etat.total.taux >= 100 %}so-bon{% elif etat.total.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ etat.total.taux|floatformat:1 }} %</td><td></td>
+          <td class="text-end">{{ etat.total.realise_jour|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise|floatformat:0|format_milliers }}</td>
+          <td class="text-end">{{ etat.total.reste|floatformat:0|format_milliers }}</td>
+          <td class="{% if etat.total.taux >= 100 %}so-bon{% elif etat.total.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ etat.total.taux|floatformat:1 }} %</td>
+          <td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_recettes|floatformat:0|format_milliers }}</td><td></td>
           <td class="text-end">{{ etat.total.objectif_annuel|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_annee|floatformat:0|format_milliers }}</td>
           <td class="text-end">{{ etat.total.taux_annuel|floatformat:1 }} %</td></tr></tfoot>
       </table>
