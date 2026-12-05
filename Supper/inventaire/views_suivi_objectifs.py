@@ -56,6 +56,7 @@ def suivi_objectifs(request):
     debut = _date(g.get('date_debut'), aujourdhui.replace(day=1))
     fin = _date(g.get('date_fin'), aujourdhui)
     base = 'annuel' if g.get('base') == 'annuel' else 'mensuel'
+    jour = _date(g.get('jour'), min(aujourdhui, fin))  # Jour de la « réalisation du jour » (par défaut : aujourd'hui, plafonné à la fin de période)
     types = ['peage', 'pesage'] if type_poste == 'tous' else [type_poste]
     types = [t for t in types if _peut_voir(user, t)]
     postes_dispo = [p for t in types for p in get_postes_accessibles(user, type_poste=t).select_related('region').order_by('region__nom', 'nom')]
@@ -65,18 +66,18 @@ def suivi_objectifs(request):
     if debut > fin:
         erreur = "La date de départ doit être antérieure ou égale à la date d'arrivée."
     elif postes:
-        etat = so.etat_suivi(postes, debut, fin, base)
+        etat = so.etat_suivi(postes, debut, fin, base, jour)
         if g.get('export') == 'xlsx':
             log_user_action(user, "EXPORT_SUIVI_OBJECTIFS", f"{type_poste} {debut}→{fin} base={base}", request)
-            return _export_xlsx(etat, debut, fin, base)
-    contexte = {'type': type_poste, 'postes_dispo': postes_dispo, 'poste_id': poste_id, 'date_debut': debut, 'date_fin': fin,
+            return _export_xlsx(etat, debut, fin, base, jour)
+    contexte = {'type': type_poste, 'postes_dispo': postes_dispo, 'poste_id': poste_id, 'date_debut': debut, 'date_fin': fin, 'jour': jour,
                 'base': base, 'etat': etat, 'erreur': erreur, 'imprimer': g.get('imprimer') == '1',
                 'sans_obj_mensuel': bool(etat) and base == 'mensuel' and any(l['mois_sans_objectif'] for l in etat['lignes']),
                 'peut_importer': user.is_superuser or is_admin_user(user), 'date_edition': timezone.localtime(), 'title': "Suivi des objectifs"}
     return render(request, 'inventaire/suivi_objectifs.html', contexte)
 
 
-def _export_xlsx(etat, debut, fin, base):
+def _export_xlsx(etat, debut, fin, base, jour):
     """Export Excel du tableau de suivi (une ligne par poste + totaux)."""
     import openpyxl
     from openpyxl.styles import Font
@@ -85,20 +86,20 @@ def _export_xlsx(etat, debut, fin, base):
     ws.title = "Suivi des objectifs"
     ws.append([f"Suivi des objectifs du {debut:%d/%m/%Y} au {fin:%d/%m/%Y} (base {base})"])
     ws['A1'].font = Font(bold=True)
-    ws.append(['Type', 'Région', 'Poste / station', 'Objectif période', 'Réalisé', 'dont quittances', 'dont recettes saisies',
+    ws.append(['Type', 'Région', 'Poste / station', 'Objectif période', 'Réalisé', f'Réalisation du {jour:%d/%m/%Y}', 'Nature (jour)', 'dont quittances', 'dont recettes saisies',
                'Reste', 'Taux %', 'Source', 'Objectif annuel', 'Réalisé depuis le 1er janvier', 'Taux annuel %'])
     for c in ws[2]:
         c.font = Font(bold=True)
     for l in etat['lignes']:
-        ws.append([l['type'], l['region'], l['poste'].nom, int(l['objectif']), int(l['realise']), int(l['realise_quittance']),
+        ws.append([l['type'], l['region'], l['poste'].nom, int(l['objectif']), int(l['realise']), int(l['realise_jour']), l['mode_jour_libelle'], int(l['realise_quittance']),
                    int(l['realise_recettes']), int(l['reste']), round(l['taux'], 1), l['source_libelle'], int(l['objectif_annuel']),
                    int(l['realise_annee']), round(l['taux_annuel'], 1)])
     for nom, t in list(etat['par_type'].items()) + [('TOTAL', etat['total'])]:
-        ws.append([nom.upper(), '', '', int(t['objectif']), int(t['realise']), int(t['realise_quittance']), int(t['realise_recettes']),
+        ws.append([nom.upper(), '', '', int(t['objectif']), int(t['realise']), int(t['realise_jour']), '', int(t['realise_quittance']), int(t['realise_recettes']),
                    int(t['reste']), round(t['taux'], 1), '', int(t['objectif_annuel']), int(t['realise_annee']), round(t['taux_annuel'], 1)])
         for c in ws[ws.max_row]:
             c.font = Font(bold=True)
-    for col, w in zip('ABCDEFGHIJKLM', (9, 14, 28, 16, 16, 16, 18, 16, 9, 20, 16, 22, 12)):
+    for col, w in zip('ABCDEFGHIJKLMNO', (9, 14, 28, 16, 16, 18, 26, 16, 18, 16, 9, 20, 16, 22, 12)):
         ws.column_dimensions[col].width = w
     rep = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     rep['Content-Disposition'] = f'attachment; filename="suivi_objectifs_{debut:%Y%m%d}_{fin:%Y%m%d}.xlsx"'

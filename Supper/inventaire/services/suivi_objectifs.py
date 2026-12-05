@@ -11,12 +11,13 @@
 import calendar  # Nombre de jours d'un mois
 import datetime  # Dates
 from collections import defaultdict  # Regroupements
-from decimal import Decimal  # Montants exacts
+from decimal import Decimal, ROUND_HALF_UP  # Montants exacts et arrondi
 
 from django.utils import timezone  # Passage UTC -> heure locale
 
 ZERO = Decimal('0')  # Zéro décimal
 MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+LIBELLES_MODE_JOUR = {'quittance': 'Quittance du jour', 'recette': 'Recette du jour', 'estime': 'Estimée (reversement ÷ jours)', 'aucune': '—'}
 LIBELLES_SOURCE = {'quittances': 'Quittances', 'recettes': 'Recettes saisies', 'mixte': 'Quittances + recettes', 'aucune': '—'}
 
 
@@ -72,6 +73,52 @@ def realise_periode(type_poste, debut, fin, poste_ids):
     return resultat
 
 
+def _arrondi_500(montant):
+    """Arrondit un montant au multiple de 500 F le plus proche (0,5 vers le haut)."""
+    return (montant / Decimal('500')).quantize(Decimal('1'), rounding=ROUND_HALF_UP) * Decimal('500')
+
+
+def realise_jour(type_poste, jour, poste_ids):
+    """Réalisation d'UN jour par poste : {poste_id: {'montant', 'mode'}} avec mode 'quittance' | 'recette' | 'estime' | 'aucune'.
+    - quittance journalière du jour : son montant ;
+    - quittance décade couvrant le jour : la recette saisie de ce jour si elle existe (c'est la part du reversement qui concerne
+      le jour), sinon le montant du reversement divisé par le nombre de jours de la décade, arrondi à 500 F ;
+    - aucune quittance ne couvre le jour : 0."""
+    from django.db.models import Q
+    recette = defaultdict(lambda: ZERO)  # Recette saisie du jour par poste
+    if type_poste == 'peage':
+        from inventaire.models import Quittancement, RecetteJournaliere
+        qs = Quittancement.objects.filter(poste_id__in=poste_ids).filter(
+            Q(type_declaration='journaliere', date_recette=jour) |
+            Q(type_declaration='decade', date_debut_decade__lte=jour, date_fin_decade__gte=jour))
+        lignes_q = [(q.poste_id, q, q.montant) for q in qs]
+        for pid, m in RecetteJournaliere.objects.filter(poste_id__in=poste_ids, date=jour).values_list('poste_id', 'montant_declare'):
+            recette[pid] += m or ZERO
+    else:
+        from inventaire.models_pesage import AmendeEmise, QuittancementPesage, StatutAmende
+        qs = QuittancementPesage.objects.filter(station_id__in=poste_ids).filter(
+            Q(type_declaration='journaliere', date_recette=jour) |
+            Q(type_declaration='decade', date_debut_decade__lte=jour, date_fin_decade__gte=jour))
+        lignes_q = [(q.station_id, q, q.montant_quittance) for q in qs]
+        for sid, quand, m in AmendeEmise.objects.filter(statut=StatutAmende.PAYE, station_id__in=poste_ids, date_paiement__date=jour).values_list(
+                'station_id', 'date_paiement', 'montant_amende'):
+            recette[sid] += m or ZERO
+    res = {}
+    for pid, q, montant in lignes_q:
+        montant = montant or ZERO
+        if q.type_declaration == 'decade':
+            if recette.get(pid):  # Recette du jour connue : c'est la part du reversement qui revient au jour
+                part, mode = recette[pid], 'recette'
+            else:  # Sinon : répartition égale sur les jours de la décade
+                nb = len(_jours(q.date_debut_decade, q.date_fin_decade)) or 1
+                part, mode = _arrondi_500(montant / Decimal(nb)), 'estime'
+        else:
+            part, mode = montant, 'quittance'
+        cur = res.get(pid)
+        res[pid] = {'montant': (cur['montant'] if cur else ZERO) + part, 'mode': mode if not cur or cur['mode'] == mode else 'quittance'}
+    return res  # Aucune quittance ne couvre le jour : le poste n'apparaît pas (réalisation du jour = 0)
+
+
 def objectifs_periode(type_poste, debut, fin, poste_ids, base):
     """Objectif de la période par poste : {poste_id: {'objectif', 'mois_sans_objectif': [(annee, mois)]}}.
     base 'mensuel' : objectifs mensuels au prorata des jours ; base 'annuel' : objectif annuel au prorata des jours."""
@@ -116,7 +163,7 @@ def _total(lignes):
     obj = sum((l['objectif'] for l in lignes), ZERO)
     rea = sum((l['realise'] for l in lignes), ZERO)
     return {'objectif': obj, 'realise': rea, 'realise_quittance': sum((l['realise_quittance'] for l in lignes), ZERO),
-            'realise_recettes': sum((l['realise_recettes'] for l in lignes), ZERO), 'reste': obj - rea, 'taux': _taux(rea, obj),
+            'realise_recettes': sum((l['realise_recettes'] for l in lignes), ZERO), 'realise_jour': sum((l['realise_jour'] for l in lignes), ZERO), 'reste': obj - rea, 'taux': _taux(rea, obj),
             'objectif_annuel': sum((l['objectif_annuel'] for l in lignes), ZERO),
             'realise_annee': sum((l['realise_annee'] for l in lignes), ZERO),
             'taux_annuel': _taux(sum((l['realise_annee'] for l in lignes), ZERO), sum((l['objectif_annuel'] for l in lignes), ZERO)),
@@ -124,10 +171,11 @@ def _total(lignes):
             'nb_sans_objectif': sum(1 for l in lignes if not l['objectif'] or l['objectif'] <= 0)}
 
 
-def etat_suivi(postes, debut, fin, base):
+def etat_suivi(postes, debut, fin, base, jour=None):
     """État de suivi pour une liste de postes (péage et/ou pesage) sur [debut, fin].
     Retourne {'lignes': [...], 'par_type': {type: totaux}, 'total': totaux}. Chaque ligne : objectif de la période, réalisé
     (quittances + recettes), reste, taux, objectif annuel, réalisé depuis le 1er janvier (de l'année de fin), taux annuel."""
+    jour = jour or fin  # Jour de référence de la « réalisation du jour »
     debut_annee = datetime.date(fin.year, 1, 1)
     lignes = []
     for type_poste in ('peage', 'pesage'):
@@ -137,6 +185,7 @@ def etat_suivi(postes, debut, fin, base):
         ids = [p.pk for p in sel]
         rea = realise_periode(type_poste, debut, fin, ids)
         rea_an = realise_periode(type_poste, debut_annee, fin, ids)
+        rj = realise_jour(type_poste, jour, ids)
         obj = objectifs_periode(type_poste, debut, fin, ids, base)
         obj_an = objectifs_periode(type_poste, debut_annee, datetime.date(fin.year, 12, 31), ids, 'annuel')
         vide = {'quittance': ZERO, 'recettes': ZERO, 'total': ZERO, 'source': 'aucune', 'nb_quittances': 0}
@@ -146,6 +195,8 @@ def etat_suivi(postes, debut, fin, base):
             oa = obj_an[p.pk]['objectif'].quantize(Decimal('1')) if obj_an[p.pk]['objectif'] else ZERO
             ra = rea_an.get(p.pk, vide)['total']
             lignes.append({
+                'realise_jour': rj.get(p.pk, {'montant': ZERO})['montant'], 'mode_jour': rj.get(p.pk, {'mode': 'aucune'})['mode'],
+                'mode_jour_libelle': LIBELLES_MODE_JOUR[rj.get(p.pk, {'mode': 'aucune'})['mode']],
                 'poste': p, 'type': type_poste, 'region': getattr(p.region, 'nom', '') or '',
                 'objectif': o.quantize(Decimal('1')), 'realise': r['total'], 'realise_quittance': r['quittance'],
                 'realise_recettes': r['recettes'], 'source': r['source'], 'source_libelle': LIBELLES_SOURCE[r['source']],

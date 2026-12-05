@@ -27,6 +27,7 @@
           {% for p in postes_dispo %}<option value="{{ p.pk }}" {% if poste_id == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nom }} ({{ p.type }})</option>{% endfor %}</select></div>
       <div class="col-md-2"><label class="form-label">{% trans "Du" %}</label><input type="date" name="date_debut" value="{{ date_debut|date:'Y-m-d' }}" class="form-control"></div>
       <div class="col-md-2"><label class="form-label">{% trans "Au" %}</label><input type="date" name="date_fin" value="{{ date_fin|date:'Y-m-d' }}" class="form-control"></div>
+      <div class="col-md-2"><label class="form-label">{% trans "Réalisation du jour" %}</label><input type="date" name="jour" value="{{ jour|date:'Y-m-d' }}" class="form-control"></div>
       <div class="col-md-3"><label class="form-label">{% trans "Objectif pris en compte" %}</label>
         <select name="base" class="form-select">
           <option value="mensuel" {% if base == 'mensuel' %}selected{% endif %}>{% trans "Objectifs mensuels (au prorata des jours)" %}</option>
@@ -37,7 +38,7 @@
       <button name="export" value="xlsx" class="btn btn-outline-success"><i class="fas fa-file-excel me-1"></i>{% trans "Export Excel" %}</button>
       <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>{% trans "Imprimer" %}</button>
     </div>
-    <small class="text-muted mt-2">{% trans "Réalisé : un jour couvert par une quittance compte pour la quittance (prioritaire) ; un jour sans quittance compte pour la recette saisie ; sinon 0." %}</small>
+    <small class="text-muted mt-2">{% trans "Réalisé : un jour couvert par une quittance compte pour la quittance (prioritaire) ; un jour sans quittance compte pour la recette saisie ; sinon 0." %}<br>{% trans "Réalisation du jour : quittance journalière du jour ; pour un reversement par décade, la recette saisie du jour, sinon le reversement ÷ nombre de jours (arrondi à 500 F) ; sans quittance couvrant le jour : 0." %}</small>
   </form>
 
   {% if erreur %}<div class="alert alert-danger">{{ erreur }}</div>{% endif %}
@@ -52,6 +53,7 @@
     {% with t=etat.total %}
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Objectif de la période" %}</div><div class="h5 mb-0">{{ t.objectif|floatformat:0|format_milliers }}</div></div></div>
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Réalisé" %}</div><div class="h5 mb-0">{{ t.realise|floatformat:0|format_milliers }}</div>
+      <div class="small text-muted">{% trans "du" %} {{ jour|date:"d/m" }} : <strong>{{ t.realise_jour|floatformat:0|format_milliers }}</strong></div>
       <div class="small text-muted">{% trans "quittances" %} {{ t.realise_quittance|floatformat:0|format_milliers }} · {% trans "recettes" %} {{ t.realise_recettes|floatformat:0|format_milliers }}</div></div></div>
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Taux de réalisation" %}</div>
       <div class="h5 mb-0 {% if t.taux >= 100 %}so-bon{% elif t.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ t.taux|floatformat:1 }} %</div>
@@ -67,17 +69,19 @@
       <table class="table table-sm mb-0">
         <thead><tr>
           <th>{% trans "Poste / station" %}</th><th class="text-end">{% trans "Objectif période" %}</th><th class="text-end">{% trans "Réalisé" %}</th>
+          <th class="text-end">{% trans "Réalisation du" %} {{ jour|date:"d/m" }}</th>
           <th class="text-end">{% trans "dont quittances" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th class="text-end">{% trans "Reste" %}</th>
           <th style="min-width:120px">{% trans "Taux" %}</th><th>{% trans "Source" %}</th>
           <th class="text-end">{% trans "Objectif annuel" %}</th><th class="text-end">{% trans "Depuis 1er janv." %}</th><th class="text-end">{% trans "Taux annuel" %}</th></tr></thead>
         <tbody>
         {% for l in etat.lignes %}
-          {% ifchanged l.type %}<tr class="so-reg"><td colspan="11">{% if l.type == 'pesage' %}{% trans "STATIONS DE PESAGE" %}{% else %}{% trans "POSTES DE PÉAGE" %}{% endif %}
+          {% ifchanged l.type %}<tr class="so-reg"><td colspan="12">{% if l.type == 'pesage' %}{% trans "STATIONS DE PESAGE" %}{% else %}{% trans "POSTES DE PÉAGE" %}{% endif %}
             — {% trans "Total" %} : {% if l.type == 'pesage' %}{{ etat.par_type.pesage.realise|floatformat:0|format_milliers }} / {{ etat.par_type.pesage.objectif|floatformat:0|format_milliers }} ({{ etat.par_type.pesage.taux|floatformat:1 }} %){% else %}{{ etat.par_type.peage.realise|floatformat:0|format_milliers }} / {{ etat.par_type.peage.objectif|floatformat:0|format_milliers }} ({{ etat.par_type.peage.taux|floatformat:1 }} %){% endif %}</td></tr>{% endifchanged %}
           <tr>
             <td>{{ l.poste.nom }} <span class="text-muted small">{{ l.region }}</span></td>
             <td class="text-end">{{ l.objectif|floatformat:0|format_milliers }}</td>
             <td class="text-end"><strong>{{ l.realise|floatformat:0|format_milliers }}</strong></td>
+            <td class="text-end" title="{{ l.mode_jour_libelle }}">{{ l.realise_jour|floatformat:0|format_milliers }}{% if l.mode_jour == 'estime' %} <span class="text-muted small">≈</span>{% endif %}</td>
             <td class="text-end">{{ l.realise_quittance|floatformat:0|format_milliers }}</td>
             <td class="text-end">{{ l.realise_recettes|floatformat:0|format_milliers }}</td>
             <td class="text-end">{{ l.reste|floatformat:0|format_milliers }}</td>
@@ -91,7 +95,7 @@
         {% endfor %}
         </tbody>
         <tfoot><tr class="so-tot"><td>{% trans "TOTAL RÉGIE" %} ({{ etat.total.nb }})</td><td class="text-end">{{ etat.total.objectif|floatformat:0|format_milliers }}</td>
-          <td class="text-end">{{ etat.total.realise|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td>
+          <td class="text-end">{{ etat.total.realise|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_jour|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td>
           <td class="text-end">{{ etat.total.realise_recettes|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.reste|floatformat:0|format_milliers }}</td>
           <td class="{% if etat.total.taux >= 100 %}so-bon{% elif etat.total.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ etat.total.taux|floatformat:1 }} %</td><td></td>
           <td class="text-end">{{ etat.total.objectif_annuel|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_annee|floatformat:0|format_milliers }}</td>
