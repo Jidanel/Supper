@@ -1,0 +1,28 @@
+{# templates/inventaire/marchandises/fusion_confirmation.html #}
+{# Confirmation chiffrée avant de fusionner/corriger des plaques #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Confirmer la fusion" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3" style="max-width:820px">
+  <h1>{% if cible_existe %}{% trans "Confirmer la fusion" %}{% else %}{% trans "Confirmer la correction" %}{% endif %}</h1>
+  <p class="tr-sub">{{ type_libelle }}{% if contenu_libelle %} — {{ contenu_libelle }}{% endif %}</p>
+  <div class="tr-panel"><div class="tr-body">
+    <p>{% trans "Plaque(s) à remplacer" %} :</p>
+    <ul>{% for s in sources %}<li><b>{{ s.plaque }}</b> — {{ s.passages }} {% trans "passage(s)" %}</li>{% endfor %}</ul>
+    <p>{% trans "Plaque cible" %} : <b style="font-size:1.2rem">{{ cible }}</b>{% if not cible_existe %} <span class="text-muted">({% trans "nouvelle écriture" %})</span>{% endif %}</p>
+    <div class="tr-chips"><div class="tr-chip">{% trans "Passages déplacés" %}<b>{{ n_deplaces }}</b></div>
+      <div class="tr-chip">{% trans "Passages au total" %}<b>{{ passages_total }}</b></div>
+      <div class="tr-chip total">{% trans "Postes traversés" %}<b>{{ postes_total }}</b></div></div>
+  </div></div>
+  <form method="post" action="{% url 'inventaire:marchandises_plaques_fusionner' %}">{% csrf_token %}
+    <input type="hidden" name="confirmer" value="1"><input type="hidden" name="type" value="{{ type }}"><input type="hidden" name="par_contenu" value="{% if par_contenu %}1{% else %}0{% endif %}">
+    <input type="hidden" name="contenu" value="{{ contenu }}"><input type="hidden" name="cible" value="{{ cible }}"><input type="hidden" name="retour" value="{{ retour }}">
+    {% for s in sources_norm %}<input type="hidden" name="sources" value="{{ s }}">{% endfor %}
+    <a class="tr-btn-ghost text-decoration-none" href="{{ retour }}">← {% trans "Annuler" %}</a>
+    <button type="submit" class="tr-btn ms-2">✔ {% trans "Confirmer" %}</button>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

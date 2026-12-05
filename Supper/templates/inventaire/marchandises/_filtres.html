@@ -1,0 +1,27 @@
+{# templates/inventaire/marchandises/_filtres.html #}
+{# Formulaire de filtres communs. Variables : f, postes, choix_poste, types, etats, chargements, action (texte du bouton), extra (champs en plus) #}
+{% load i18n %}
+<form method="get" class="tr-panel no-print"><div class="tr-body tr-grid">
+  {% if choix_poste %}<div><label class="tr-lbl">{% trans "Poste" %}</label>
+    <select name="poste" class="form-select"><option value="">{% trans "Tous les postes" %}</option>
+      {% for p in postes %}<option value="{{ p.id }}" {% if f.poste == p.id|stringformat:"s" %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}
+    </select></div>{% endif %}
+  <div><label class="tr-lbl">{% trans "Du" %}</label><input type="date" name="date_debut" value="{{ f.debut }}" class="form-control"></div>
+  <div><label class="tr-lbl">{% trans "Au" %}</label><input type="date" name="date_fin" value="{{ f.fin }}" class="form-control"></div>
+  <div><label class="tr-lbl">{% trans "Immatriculation" %}</label><input type="text" name="plaque" value="{{ f.plaque }}" class="form-control" placeholder="LT 123" autocomplete="off"></div>
+  <div><label class="tr-lbl">{% trans "Type de véhicule" %}</label>
+    <select name="type" class="form-select"><option value="">{% trans "Tous" %}</option>
+      {% for code, lib in types %}<option value="{{ code }}" {% if f.type == code %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+    </select></div>
+  <div><label class="tr-lbl">{% trans "Chargé / à vide" %}</label>
+    <select name="etat" class="form-select"><option value="">{% trans "Tous" %}</option>
+      {% for code, lib in etats %}<option value="{{ code }}" {% if f.etat == code %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+    </select></div>
+  <div><label class="tr-lbl">{% trans "Contenu transporté" %}</label>
+    <select name="chargement" class="form-select"><option value="">{% trans "Tous" %}</option>
+      {% for code, lib in chargements %}<option value="{{ code }}" {% if f.chargement == code %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+      <option value="AUCUN" {% if f.chargement == 'AUCUN' %}selected{% endif %}>{% trans "Aucun (à vide)" %}</option>
+    </select></div>
+  {% if min_postes_champ %}<div><label class="tr-lbl">{% trans "Postes traversés (minimum)" %}</label><input type="number" min="1" name="min_postes" value="{{ min_postes }}" class="form-control"></div>{% endif %}
+  <div><button class="tr-btn" type="submit" {% if go %}name="go" value="1"{% endif %}>{% if action %}{{ action }}{% else %}{% trans "Filtrer" %}{% endif %}</button></div>
+</div></form>

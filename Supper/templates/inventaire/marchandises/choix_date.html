@@ -1,0 +1,30 @@
+{# templates/inventaire/marchandises/choix_date.html #}
+{# ÉTAPE 1 de la saisie : choisir la date (et le poste pour un administrateur) #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Marchandises - Choix de la date" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3" style="max-width:720px">
+  <h1>{% trans "Fiche des transporteurs de biens et marchandises" %}</h1>
+  <p class="tr-sub">{% trans "Étape 1 sur 2 : choisissez la date. Vous saisirez ensuite les véhicules observés." %}</p>
+  <form method="post" class="tr-panel">
+    {% csrf_token %}
+    <div class="tr-body">
+      {% if choix_poste %}
+      <div class="mb-3"><label class="tr-lbl" for="poste">{% trans "Poste de péage" %}</label>
+        <select class="form-select" id="poste" name="poste" required>
+          <option value="">{% trans "— Choisir —" %}</option>
+          {% for p in postes %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}
+        </select></div>
+      {% else %}
+      <p class="mb-3"><b>{% trans "Poste" %} :</b> {{ poste_unique.nom }}</p>
+      {% endif %}
+      <div class="mb-3"><label class="tr-lbl" for="date">{% trans "Date" %}</label>
+        <input type="date" class="form-control" id="date" name="date" value="{{ aujourd_hui }}" max="{{ aujourd_hui }}" required></div>
+      <button class="tr-btn" type="submit">{% trans "Continuer" %} →</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

@@ -1,0 +1,50 @@
+{# templates/inventaire/marchandises/liste.html #}
+{# Liste des fiches (poste + jour) ; modification et suppression réservées à l'administrateur #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Inventaires marchandises" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3">
+  <div class="d-flex justify-content-between flex-wrap gap-2">
+    <div><h1>{% trans "Inventaires des transporteurs de marchandises" %}</h1>
+      <p class="tr-sub">{% trans "Véhicules observés par poste et par jour : cargos, semi-remorques, citernes, bennes." %}</p></div>
+    <div class="no-print"><a class="tr-btn text-decoration-none" href="{% url 'inventaire:marchandises_choix_date' %}">+ {% trans "Nouvelle fiche" %}</a></div>
+  </div>
+  {% include "inventaire/marchandises/_onglets.html" with actif="fiches" %}
+  <form method="get" class="tr-panel no-print"><div class="tr-body tr-grid">
+    {% if choix_poste %}<div><label class="tr-lbl">{% trans "Poste" %}</label>
+      <select name="poste" class="form-select"><option value="">{% trans "Tous les postes" %}</option>
+        {% for p in postes %}<option value="{{ p.id }}" {% if poste_id == p.id|stringformat:"s" %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></div>{% endif %}
+    <div><label class="tr-lbl">{% trans "Du" %}</label><input type="date" name="date_debut" value="{{ debut }}" class="form-control"></div>
+    <div><label class="tr-lbl">{% trans "Au" %}</label><input type="date" name="date_fin" value="{{ fin }}" class="form-control"></div>
+    <div><button class="tr-btn" type="submit">{% trans "Filtrer" %}</button></div>
+  </div></form>
+  <div class="tr-panel"><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Poste" %}</th><th class="num">{% trans "Véhicules" %}</th>
+      <th class="num">{% trans "Chargés" %}</th><th class="num">{% trans "À vide" %}</th>
+      <th class="num">{% trans "Cargo" %}</th><th class="num">{% trans "Semi-rem./Rem." %}</th><th class="num">{% trans "Citerne" %}</th><th class="num">{% trans "Benne" %}</th>
+      <th>{% trans "Saisi par" %}</th><th class="no-print"></th></tr></thead>
+    <tbody>
+    {% for f in page %}
+      <tr><td>{{ f.date|date:"d/m/Y" }}</td><td>{{ f.poste.nom }}</td>
+        <td class="num"><b>{{ f.n_vehicules }}</b></td><td class="num">{{ f.n_charges }}</td><td class="num">{{ f.n_vides }}</td>
+        <td class="num">{{ f.n_cargo }}</td><td class="num">{{ f.n_semi }}</td><td class="num">{{ f.n_citerne }}</td><td class="num">{{ f.n_benne }}</td>
+        <td>{{ f.saisi_par }}</td>
+        <td class="no-print text-nowrap">
+          <a href="{% url 'inventaire:marchandises_detail' f.pk %}" title="{% trans 'Voir le détail' %}"><i class="fas fa-eye"></i></a>
+          {% if est_admin %}<a class="ms-2" href="{% url 'inventaire:marchandises_saisie' f.poste_id f.date|date:'Y-m-d' %}" title="{% trans 'Modifier' %}"><i class="fas fa-edit"></i></a>
+          <a href="#" class="ms-2 text-danger js-suppr-fiche" title="{% trans 'Supprimer' %}" data-url="{% url 'inventaire:marchandises_supprimer' f.pk %}"
+             data-label="{{ f.poste.nom }} — {{ f.date|date:'d/m/Y' }} ({{ f.n_vehicules }} {% trans 'véhicule(s)' %})"><i class="fas fa-trash"></i></a>{% endif %}
+        </td></tr>
+    {% empty %}<tr><td colspan="11" class="text-center text-muted py-4">{% trans "Aucune fiche sur cette période." %}</td></tr>{% endfor %}
+    </tbody>
+  </table></div></div>
+  {% if page.has_other_pages %}<nav class="no-print"><ul class="pagination">
+    {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{{ qs }}&page={{ page.previous_page_number }}">‹</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+    {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ qs }}&page={{ page.next_page_number }}">›</a></li>{% endif %}
+  </ul></nav>{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% if est_admin %}{% include "inventaire/transporteurs/_modal_suppression.html" %}{% endif %}{% endblock %}

@@ -1,0 +1,33 @@
+{# templates/inventaire/marchandises/vehicules.html #}
+{# Liste des véhicules (un passage par ligne) : filtres, tri sur les en-têtes, export CSV/Excel #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Véhicules marchandises" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3">
+  <h1>{% trans "Véhicules transporteurs de marchandises" %}</h1>
+  <p class="tr-sub">{% trans "Chaque ligne est un passage. Cliquez sur un en-tête pour trier (immatriculation, contenu transporté, type...)." %}</p>
+  {% include "inventaire/marchandises/_onglets.html" with actif="vehicules" %}
+  {% include "inventaire/marchandises/_filtres.html" %}
+  <div class="d-flex justify-content-between flex-wrap gap-2 mb-2 no-print">
+    <span class="text-muted">{{ total }} {% trans "passage(s)" %}</span>
+    <span><a class="tr-btn-ghost text-decoration-none" href="?{{ qs }}&export=xlsx">Excel</a> <a class="tr-btn-ghost text-decoration-none" href="?{{ qs }}&export=csv">CSV</a></span>
+  </div>
+  <div class="tr-panel"><div class="tr-scroll"><table class="tr-table">
+    <thead><tr>
+      {% for code, lib in colonnes %}<th class="mc-tri"><a href="?{{ qs_tri }}&tri={{ code }}&ordre={% if tri == code and ordre == 'asc' %}desc{% else %}asc{% endif %}">{{ lib }}{% if tri == code %} {% if ordre == 'asc' %}▲{% else %}▼{% endif %}{% endif %}</a></th>{% endfor %}
+    </tr></thead>
+    <tbody>{% for v in page %}<tr>
+      <td>{{ v.inventaire.date|date:"d/m/Y" }}</td><td>{{ v.inventaire.poste.nom }}</td><td><b>{{ v.plaque }}</b></td><td>{{ v.type_libelle }}</td>
+      <td>{{ v.etat_libelle }}</td><td>{% if v.chargement_libelle %}<span class="mc-tag">{{ v.chargement_libelle }}</span>{% else %}<span class="mc-tag vide">—</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">{% trans "Aucun véhicule pour ces filtres." %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+  {% if page.has_other_pages %}<nav class="no-print"><ul class="pagination">
+    {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{{ qs }}&page={{ page.previous_page_number }}">‹</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+    {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{{ qs }}&page={{ page.next_page_number }}">›</a></li>{% endif %}
+  </ul></nav>{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

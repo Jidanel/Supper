@@ -36,6 +36,7 @@ from . import views_commandes
 from . import views_export_series  # Export des séries livrées par commande/poste
 from . import views_stats_prolifiques
 from . import views_transporteurs
+from . import views_marchandises
 from . import views_fiscal                                   # situation fiscale des agences (NIU, catégorie, centre)
 from inventaire import views_ca
 from inventaire import views_cloture  # Vues de clôture mensuelle
@@ -84,6 +85,19 @@ urlpatterns = [
     path('transporteurs/fiscal/<int:pk>/modifier/', views_fiscal.transporteurs_fiscal_modifier, name='transporteurs_fiscal_modifier'),
     path('transporteurs/fiscal/importer/', views_fiscal.transporteurs_fiscal_importer, name='transporteurs_fiscal_importer'),
     path('transporteurs/fiscal/exporter/', views_fiscal.transporteurs_fiscal_exporter, name='transporteurs_fiscal_exporter'),
+    # ================================================================
+    # TRANSPORTEURS DE BIENS ET MARCHANDISES (fiche : cargo, semi-remorque, citerne, benne)
+    # ================================================================
+    path('marchandises/', views_marchandises.marchandises_liste, name='marchandises_liste'),
+    path('marchandises/nouvelle/', views_marchandises.marchandises_choix_date, name='marchandises_choix_date'),
+    path('marchandises/saisie/<int:poste_id>/<str:date_str>/', views_marchandises.marchandises_saisie, name='marchandises_saisie'),
+    path('marchandises/fiche/<int:pk>/', views_marchandises.marchandises_detail, name='marchandises_detail'),
+    path('marchandises/fiche/<int:pk>/supprimer/', views_marchandises.marchandises_supprimer, name='marchandises_supprimer'),
+    path('marchandises/vehicules/', views_marchandises.marchandises_vehicules, name='marchandises_vehicules'),
+    path('marchandises/statistiques/', views_marchandises.marchandises_stats, name='marchandises_stats'),
+    path('marchandises/rapport/', views_marchandises.marchandises_rapport, name='marchandises_rapport'),
+    path('marchandises/plaques/rapprochement/', views_marchandises.marchandises_rapprochement, name='marchandises_rapprochement'),
+    path('marchandises/plaques/fusionner/', views_marchandises.marchandises_plaques_fusionner, name='marchandises_plaques_fusionner'),
     # ================================================================
     # PROGRAMMATION INVENTAIRES (NOUVELLES)
     # ================================================================

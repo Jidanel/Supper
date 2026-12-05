@@ -1,0 +1,45 @@
+{# templates/inventaire/marchandises/stats.html #}
+{# Statistiques : totaux, par poste, par type, par contenu, croisement type x contenu, plaques les plus fréquentes #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Statistiques marchandises" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3">
+  <h1>{% trans "Statistiques des transporteurs de marchandises" %}</h1>
+  <p class="tr-sub">{{ f.debut }} → {{ f.fin }}</p>
+  {% include "inventaire/marchandises/_onglets.html" with actif="stats" %}
+  {% include "inventaire/marchandises/_filtres.html" %}
+
+  <div class="tr-chips mb-3">
+    <div class="tr-chip total">{% trans "Passages" %}<b>{{ total }}</b></div>
+    <div class="tr-chip">{% trans "Chargés" %}<b>{{ n_charges }}</b></div><div class="tr-chip">{% trans "À vide" %}<b>{{ n_vides }}</b></div>
+    {% for t in par_type %}<div class="tr-chip">{{ t.libelle }}<b>{{ t.n }}</b></div>{% endfor %}
+  </div>
+
+  <div class="tr-panel"><div class="tr-head">{% trans "Par poste" %}</div><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>{% trans "Poste" %}</th><th class="num">{% trans "Passages" %}</th><th class="num">{% trans "Chargés" %}</th><th class="num">{% trans "À vide" %}</th><th class="num">{% trans "Véhicules distincts" %}</th><th class="num">{% trans "Jours" %}</th></tr></thead>
+    <tbody>{% for p in par_poste %}<tr><td>{{ p.inventaire__poste__nom }}</td><td class="num"><b>{{ p.n }}</b></td><td class="num">{{ p.charges }}</td><td class="num">{{ p.vides }}</td><td class="num">{{ p.plaques }}</td><td class="num">{{ p.jours }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">{% trans "Aucune donnée." %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+  <div class="tr-panel"><div class="tr-head">{% trans "Contenu transporté" %}</div><div class="tr-body">
+    <table class="tr-table"><tbody>{% for c in par_chargement %}<tr><td style="width:40%">{{ c.libelle }}</td><td class="num" style="width:15%"><b>{{ c.n }}</b></td>
+      <td><div class="tr-bar"><i style="width:{% if n_charges %}{% widthratio c.n n_charges 100 %}{% else %}0{% endif %}%"></i></div></td></tr>{% endfor %}</tbody></table>
+  </div></div>
+
+  <div class="tr-panel"><div class="tr-head">{% trans "Type de véhicule × contenu" %}</div><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>{% trans "Type" %}</th>{% for code, lib in chargements_entetes %}<th class="num">{{ code }}</th>{% endfor %}<th class="num">{% trans "À vide" %}</th><th class="num">{% trans "Total" %}</th></tr></thead>
+    <tbody>{% for l in croise %}<tr><td>{{ l.libelle }}</td>{% for n in l.cases %}<td class="num">{{ n }}</td>{% endfor %}<td class="num">{{ l.vides }}</td><td class="num"><b>{{ l.total }}</b></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="tr-body small text-muted">{% for code, lib in chargements_entetes %}<b>{{ code }}</b> = {{ lib }}{% if not forloop.last %} · {% endif %}{% endfor %}</div></div>
+
+  <div class="tr-panel"><div class="tr-head">{% trans "Véhicules les plus fréquents" %}</div><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>{% trans "Immatriculation" %}</th><th>{% trans "Type" %}</th><th class="num">{% trans "Passages" %}</th><th class="num">{% trans "Postes traversés" %}</th><th>{% trans "Dernier passage" %}</th></tr></thead>
+    <tbody>{% for t in top %}<tr><td><b>{{ t.plaque }}</b></td><td>{{ t.type_libelle }}</td><td class="num">{{ t.passages }}</td><td class="num">{{ t.n_postes }}</td><td>{{ t.dernier|date:"d/m/Y" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">{% trans "Aucune donnée." %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

@@ -1,0 +1,60 @@
+{# templates/inventaire/marchandises/rapprochement.html #}
+{# Rapprochement des plaques : par type de véhicule (et, en option, par contenu transporté) #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Rapprochement des plaques" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3">
+  <h1>{% trans "Rapprochement des plaques (marchandises)" %}</h1>
+  <p class="tr-sub">{% trans "Repérez les plaques incomplètes (ex. LT 123) qui correspondent à une plaque complète (ex. LT 123 ER) du même type de véhicule, et fusionnez-les." %}</p>
+  {% include "inventaire/marchandises/_onglets.html" with actif="rapprochement" est_admin=True %}
+  <form method="get" class="tr-panel"><div class="tr-body tr-grid">
+    <div><label class="tr-lbl">{% trans "Type de véhicule" %}</label>
+      <select name="type" class="form-select"><option value="">{% trans "Tous les types" %}</option>
+        {% for code, lib in types %}<option value="{{ code }}" {% if type_code == code %}selected{% endif %}>{{ lib }}</option>{% endfor %}</select></div>
+    <div><label class="tr-lbl">{% trans "Comparer aussi par contenu transporté" %}</label>
+      <select name="par_contenu" class="form-select"><option value="0" {% if not par_contenu %}selected{% endif %}>{% trans "Non : par type seulement" %}</option>
+        <option value="1" {% if par_contenu %}selected{% endif %}>{% trans "Oui : type + contenu" %}</option></select></div>
+    <div><button class="tr-btn" type="submit">{% trans "Analyser" %}</button></div>
+  </div></form>
+
+  <div class="tr-chips mb-3"><div class="tr-chip total">{% trans "Rapprochements suggérés" %}<b>{{ total_groupes }}</b></div></div>
+
+  {% for r in resume %}
+  <h2 class="h5 mt-4">{{ r.type_libelle }}{% if par_contenu %} — {% if r.contenu_libelle %}{{ r.contenu_libelle }}{% endif %}{% endif %}
+    <small class="text-muted">· {{ r.nb_plaques }} {% trans "plaque(s)" %} · {{ r.passages }} {% trans "passage(s)" %}</small></h2>
+  {% for g in r.groupes %}
+  <form method="post" action="{% url 'inventaire:marchandises_plaques_fusionner' %}" class="tr-panel">{% csrf_token %}
+    <input type="hidden" name="type" value="{{ r.type }}"><input type="hidden" name="par_contenu" value="{% if par_contenu %}1{% else %}0{% endif %}">
+    <input type="hidden" name="contenu" value="{{ r.contenu }}"><input type="hidden" name="cible" value="{{ g.cible.norm }}"><input type="hidden" name="retour" value="{{ retour }}">
+    <div class="tr-head"><span>{% trans "Plaque complète" %} : <b>{{ g.cible.plaque }}</b> · {{ g.cible.passages }} {% trans "passage(s)" %} · {{ g.cible.n_postes }} {% trans "poste(s)" %}</span>
+      <button type="submit" class="tr-btn">{% trans "Fusionner la sélection" %}</button></div>
+    <div class="tr-scroll"><table class="tr-table">
+      <thead><tr><th></th><th>{% trans "Plaque incomplète" %}</th><th class="num">{% trans "Passages" %}</th><th>{% trans "Postes" %}</th></tr></thead>
+      <tbody>{% for q in g.candidats %}<tr><td><input type="checkbox" name="sources" value="{{ q.norm }}" {% if not q.autres %}checked{% endif %}></td>
+        <td><b>{{ q.plaque }}</b>{% if q.autres %}<div class="small text-danger">{% trans "Aussi compatible avec" %} : {{ q.autres|join:", " }}</div>{% endif %}</td>
+        <td class="num">{{ q.passages }}</td><td>{% for nom, n in q.postes %}{{ nom }}{% if n > 1 %} ×{{ n }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </form>
+  {% empty %}<div class="tr-avert">{% trans "Aucun rapprochement évident dans ce groupe." %}</div>{% endfor %}
+
+  {# Correction manuelle : choisir des plaques puis taper la plaque correcte #}
+  {% if r.plaques %}
+  <form method="post" action="{% url 'inventaire:marchandises_plaques_fusionner' %}" class="tr-panel">{% csrf_token %}
+    <input type="hidden" name="type" value="{{ r.type }}"><input type="hidden" name="par_contenu" value="{% if par_contenu %}1{% else %}0{% endif %}">
+    <input type="hidden" name="contenu" value="{{ r.contenu }}"><input type="hidden" name="retour" value="{{ retour }}">
+    <div class="tr-head"><span>{% trans "Correction ou fusion manuelle" %}</span>
+      <span class="d-flex gap-2 flex-wrap"><input type="text" name="cible" class="form-control" style="max-width:200px" placeholder="{% trans 'Plaque correcte' %}" maxlength="30" required>
+        <button type="submit" class="tr-btn">{% trans "Appliquer aux plaques cochées" %}</button></span></div>
+    <div class="tr-scroll"><table class="tr-table">
+      <thead><tr><th></th><th>{% trans "Plaque" %}</th><th class="num">{% trans "Passages" %}</th><th class="num">{% trans "Postes" %}</th><th>{% trans "Dernier passage" %}</th></tr></thead>
+      <tbody>{% for p in r.plaques %}<tr><td><input type="checkbox" name="sources" value="{{ p.norm }}"></td><td><b>{{ p.plaque }}</b></td>
+        <td class="num">{{ p.passages }}</td><td class="num">{{ p.n_postes }}</td><td>{{ p.dernier|date:"d/m/Y" }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </form>
+  {% endif %}
+  {% empty %}<div class="tr-avert">{% trans "Aucune plaque enregistrée." %}</div>{% endfor %}
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

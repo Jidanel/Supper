@@ -32,6 +32,7 @@ from inventaire.models_cloture import *  # Clôture mensuelle (compte d'emploi /
 from inventaire.models_permutation import *  # Permutations de séries de tickets
 from inventaire.models_banque_gel import *  # Banque de gel / dégel de séries de tickets
 from inventaire.models_objectifs_mensuels import *  # Objectifs mensuels par poste / station
+from inventaire.models_marchandises import *  # Trafic des transporteurs de marchandises
 from inventaire.models_import_stock import *  # Import de recettes avec stocks (lots)
 logger = logging.getLogger('supper')
 

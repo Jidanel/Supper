@@ -1,0 +1,10 @@
+{# templates/inventaire/marchandises/_onglets.html #}
+{# Barre d'onglets du module. Variable : actif (fiches, vehicules, stats, rapport, rapprochement) #}
+{% load i18n %}
+<div class="tr-tabs no-print">
+  <a href="{% url 'inventaire:marchandises_liste' %}" class="{% if actif == 'fiches' %}actif{% endif %}">{% trans "Fiches" %}</a>
+  <a href="{% url 'inventaire:marchandises_vehicules' %}" class="{% if actif == 'vehicules' %}actif{% endif %}">{% trans "Véhicules" %}</a>
+  <a href="{% url 'inventaire:marchandises_stats' %}" class="{% if actif == 'stats' %}actif{% endif %}">{% trans "Statistiques" %}</a>
+  <a href="{% url 'inventaire:marchandises_rapport' %}" class="{% if actif == 'rapport' %}actif{% endif %}">{% trans "Rapport par véhicule" %}</a>
+  {% if est_admin %}<a href="{% url 'inventaire:marchandises_rapprochement' %}" class="{% if actif == 'rapprochement' %}actif{% endif %}">{% trans "Rapprochement des plaques" %}</a>{% endif %}
+</div>

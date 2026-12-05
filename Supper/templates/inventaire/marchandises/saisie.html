@@ -1,0 +1,104 @@
+{# templates/inventaire/marchandises/saisie.html #}
+{# ÉTAPE 2 : en-tête de la fiche + une ligne par véhicule (immatriculation, type, chargé/à vide, chargement) #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Saisie des transporteurs de marchandises" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}
+<style>
+@media screen and (max-width: 767px) {
+  .mc-ligne input[type=text] { flex: 1 1 100%; max-width: 100% !important; }       /* champs texte pleine largeur */
+  .mc-ligne .tr-seg span { min-height: 44px; display: flex; align-items: center; }
+  .js-retirer, .js-ajouter { min-height: 44px; min-width: 44px; }
+  #formMarch > .d-flex { flex-direction: column; align-items: stretch; }
+  #formMarch .tr-btn, #formMarch .tr-btn-ghost { display: block; width: 100%; margin: 8px 0 0 0 !important; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3" style="max-width:980px">
+  <h1>{% trans "Fiche des transporteurs de biens et marchandises" %}</h1>
+  <p class="tr-sub">{{ poste.nom }} — {{ date|date:"d/m/Y" }}
+    {% if existante %}· <b class="text-warning">{% trans "Modification d'une fiche validée (administrateur)" %}</b>{% endif %}</p>
+  {% if non_programme %}<div class="tr-avert">{% trans "Ce poste n'est pas programmé pour l'inventaire à cette date. Vous pouvez saisir en tant qu'administrateur." %}</div>{% endif %}
+  {% if erreurs %}<div class="tr-erreurs"><ul class="mb-0">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <form method="post" id="formMarch" novalidate>
+    {% csrf_token %}
+    {# En-tête de la fiche papier : fiche N° et nom du compteur (poste, date et jour sont déjà connus) #}
+    <div class="tr-panel"><div class="tr-body tr-grid">
+      <div><label class="tr-lbl">{% trans "Nom du compteur (agent de comptage)" %}</label><input type="text" class="form-control" name="nom_compteur" maxlength="150" value="{{ nom_compteur }}"></div>
+      <div><label class="tr-lbl">{% trans "Jour de la semaine" %}</label><input type="text" class="form-control" value="{{ date|date:'l' }}" disabled></div>
+    </div></div>
+
+    <div id="lignes">
+      {% for v in lignes %}{% include "inventaire/marchandises/_ligne.html" with j=v.index plaque=v.plaque vtype=v.type etat=v.etat chargement=v.chargement types=types etats=etats chargements=chargements %}{% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="btn btn-outline-primary js-ajouter" id="btnAjouter">+ {% trans "Ajouter un véhicule" %}</button>
+    </div>
+
+    <div class="tr-panel"><div class="tr-head">{% trans "Totaux en direct" %}</div>
+      <div class="tr-body tr-chips" id="totauxDirect">
+        {% for code, lib in types %}<div class="tr-chip" data-type="{{ code }}">{{ lib }}<b>0</b></div>{% endfor %}
+        <div class="tr-chip" data-etat="C">{% trans "Chargés" %}<b>0</b></div>
+        <div class="tr-chip" data-etat="V">{% trans "À vide" %}<b>0</b></div>
+        <div class="tr-chip total" id="totalGeneral">{% trans "Total" %}<b>0</b></div>
+      </div>
+    </div>
+
+    <button type="submit" name="action" value="apercu" class="tr-btn">{% trans "Vérifier et confirmer" %} →</button>
+    <a class="tr-btn-ghost text-decoration-none ms-2" href="{% url 'inventaire:marchandises_choix_date' %}">{% trans "Changer la date" %}</a>
+  </form>
+  {# Suggestions de destinations déjà saisies #}
+</div>
+{# Modèle de ligne cloné par le JavaScript (placeholder __J__) #}
+<template id="tplLigne">{% include "inventaire/marchandises/_ligne.html" with j="__J__" plaque="" vtype="" etat="" chargement="" types=types etats=etats chargements=chargements %}</template>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}
+<script>
+(function () {
+  var zone = document.getElementById('lignes');                         // conteneur des lignes
+  var prochain = {{ prochaine }};                                       // indice de la prochaine ligne
+  function numeroter() {                                                // numérote les lignes (#1, #2...)
+    zone.querySelectorAll('.mc-ligne').forEach(function (l, i) { l.querySelector('.mc-num').textContent = '#' + (i + 1); });
+  }
+  function majContenu(ligne) {                                          // affiche « chargement visible » seulement si chargé
+    var e = ligne.querySelector('.js-etat:checked');
+    var bloc = ligne.querySelector('.mc-contenu');
+    var charge = e && e.value === 'C';
+    bloc.style.display = charge ? '' : 'none';
+    if (!charge) bloc.querySelectorAll('input').forEach(function (r) { r.checked = false; });   // à vide : on efface le contenu
+  }
+  function ajouter() {                                                  // « + » véhicule
+    zone.insertAdjacentHTML('beforeend', document.getElementById('tplLigne').innerHTML.replace(/__J__/g, prochain++));
+    numeroter(); majTotaux();
+  }
+  function majTotaux() {                                                // totaux en direct
+    var types = {}, etats = {}, total = 0;
+    zone.querySelectorAll('.mc-ligne').forEach(function (l) {
+      var p = l.querySelector('.mc-plaque').value.trim();
+      var t = l.querySelector('input[name$="-type"]:checked'), e = l.querySelector('.js-etat:checked');
+      if (p && t && e) { types[t.value] = (types[t.value] || 0) + 1; etats[e.value] = (etats[e.value] || 0) + 1; total++; }
+    });
+    document.querySelectorAll('#totauxDirect .tr-chip[data-type]').forEach(function (c) { c.querySelector('b').textContent = types[c.dataset.type] || 0; });
+    document.querySelectorAll('#totauxDirect .tr-chip[data-etat]').forEach(function (c) { c.querySelector('b').textContent = etats[c.dataset.etat] || 0; });
+    document.querySelector('#totalGeneral b').textContent = total;
+  }
+  document.getElementById('btnAjouter').addEventListener('click', ajouter);
+  zone.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('js-retirer')) return;
+    var l = e.target.closest('.mc-ligne');
+    if (zone.querySelectorAll('.mc-ligne').length > 1) l.remove();     // garde au moins une ligne
+    else { l.querySelectorAll('input[type=text]').forEach(function (i) { i.value = ''; }); l.querySelectorAll('input[type=radio]').forEach(function (r) { r.checked = false; }); majContenu(l); }
+    numeroter(); majTotaux();
+  });
+  zone.addEventListener('change', function (e) { var l = e.target.closest('.mc-ligne'); if (l) majContenu(l); majTotaux(); });
+  zone.addEventListener('input', majTotaux);
+  document.getElementById('formMarch').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();   // Entrée ne valide pas par erreur
+  });
+  if (!zone.querySelector('.mc-ligne')) ajouter();                      // au moins une ligne dès l'ouverture
+  numeroter(); majTotaux();
+})();
+</script>
+{% endblock %}

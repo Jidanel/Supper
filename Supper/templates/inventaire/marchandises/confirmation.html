@@ -1,0 +1,37 @@
+{# templates/inventaire/marchandises/confirmation.html #}
+{# ÉTAPE 3 : récapitulatif avant enregistrement (rien n'est encore sauvegardé) #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Confirmer la fiche" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3" style="max-width:980px">
+  <h1>{% trans "Confirmer la fiche" %}</h1>
+  <p class="tr-sub">{{ poste.nom }} — {{ date|date:"d/m/Y" }}{% if nom_compteur %} — {{ nom_compteur }}{% endif %}.
+    {% if existante %}{% trans "Cette fiche existe déjà : elle sera remplacée." %}{% else %}{% trans "Après validation, seul un administrateur pourra la modifier." %}{% endif %}</p>
+  {% if avertissements %}<div class="tr-avert"><ul class="mb-0">{% for a in avertissements|slice:":10" %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <div class="tr-panel"><div class="tr-head">{% trans "Total de la journée" %}</div>
+    <div class="tr-body tr-chips">
+      {% for code, lib, n in resume.par_type %}<div class="tr-chip">{{ lib }}<b>{{ n }}</b></div>{% endfor %}
+      <div class="tr-chip">{% trans "Chargés" %}<b>{{ resume.charges }}</b></div>
+      <div class="tr-chip">{% trans "À vide" %}<b>{{ resume.vides }}</b></div>
+      <div class="tr-chip total">{% trans "Véhicules" %}<b>{{ resume.total }}</b></div>
+    </div>
+  </div>
+  <div class="tr-panel"><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>#</th><th>{% trans "Immatriculation" %}</th><th>{% trans "Type" %}</th><th>{% trans "Chargé / à vide" %}</th><th>{% trans "Chargement visible" %}</th></tr></thead>
+    <tbody>{% for v in resume.lignes %}<tr><td>{{ forloop.counter }}</td><td><b>{{ v.plaque }}</b></td><td>{{ v.type_libelle }}</td><td>{{ v.etat_libelle }}</td>
+      <td>{% if v.chargement_libelle %}<span class="mc-tag">{{ v.chargement_libelle }}</span>{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+  {# Les données sont renvoyées telles quelles (champs cachés) puis revalidées côté serveur #}
+  <form method="post">
+    {% csrf_token %}
+    {% for nom, valeur in champs_caches %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+    <button type="submit" name="action" value="modifier" class="tr-btn-ghost">← {% trans "Modifier" %}</button>
+    <button type="submit" name="action" value="confirmer" class="tr-btn ms-2">✔ {% trans "Confirmer et valider" %}</button>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

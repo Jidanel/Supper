@@ -1,0 +1,30 @@
+{# templates/inventaire/marchandises/_commun_css.html #}
+{# Styles communs du module marchandises : styles des transporteurs + adaptation mobile (le bureau reste inchangé) #}
+{% include "inventaire/transporteurs/_styles.html" %}
+<style>
+/* ===== Adaptation écrans (CSS uniquement) ===== */
+@media screen {
+  *, *::before, *::after { box-sizing: border-box; }               /* tailles prévisibles */
+  html, body, .main-content, .content-wrapper { overflow-x: hidden; }   /* jamais de défilement horizontal de la page */
+  .tr { width: 100%; }
+  .tr-scroll { -webkit-overflow-scrolling: touch; }                /* défilement fluide des tableaux */
+}
+@media screen and (max-width: 1024px) { .tr { padding-left: 14px; padding-right: 14px; } .tr h1 { font-size: 1.5rem; } }
+@media screen and (max-width: 767px) {
+  .tr { padding: 12px 10px !important; max-width: 100% !important; width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; }
+  .main-content, .content-wrapper { margin-left: 0 !important; padding-left: 0 !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+  .tr h1 { font-size: 1.3rem; line-height: 1.3; word-break: break-word; }
+  .tr input, .tr select, .tr textarea { font-size: 16px !important; }       /* évite le zoom automatique sur iPhone */
+  .tr input[type=text], .tr input[type=date], .tr select, .tr .btn, .tr-btn, .tr-btn-ghost { min-height: 44px; }   /* zones tactiles */
+  .tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr-chips { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tr-chip.total { grid-column: 1 / -1; }
+  .tr .tr-btn, .tr .tr-btn-ghost { text-align: center; }
+}
+@media screen and (max-width: 576px) { .tr h1 { font-size: 1.15rem; } .tr-grid { grid-template-columns: 1fr; } }
+/* ===== Pastilles de contenu transporté ===== */
+.mc-tag { display:inline-block; padding:.1rem .55rem; border-radius:999px; font-size:.78rem; background:#E0F2FE; color:#075985; white-space:nowrap; }
+.mc-tag.vide { background:#F1F5F9; color:#475569; }
+.mc-tri a { color:inherit !important; text-decoration:none; }       {# en-têtes triables #}
+.mc-tri a:hover { color:#2563EB !important; }
+</style>

@@ -1,0 +1,37 @@
+{# templates/inventaire/marchandises/rapport.html #}
+{# Rapport sur une période : pour chaque véhicule, postes traversés, dates et matériel transporté #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{% trans "Rapport par véhicule" %} - SUPPER{% endblock %}
+{% block extra_css %}{% include "inventaire/marchandises/_commun_css.html" %}{% endblock %}
+{% block content %}
+<div class="tr container-fluid py-3">
+  <h1>{% trans "Rapport par véhicule" %}</h1>
+  <p class="tr-sub">{% trans "Nombre de postes traversés, dates de passage et matériel transporté, sur la période choisie." %}</p>
+  {% include "inventaire/marchandises/_onglets.html" with actif="rapport" %}
+  {% include "inventaire/marchandises/_filtres.html" with min_postes_champ=True go=True action=_("Générer le rapport") %}
+
+  {% if calcule %}
+  {# En-tête visible uniquement à l'impression #}
+  <div class="tr-print-only tr-rapport-entete"><h2>{% trans "Rapport des transporteurs de marchandises" %}</h2><p>{{ f.debut }} → {{ f.fin }} · {{ n_total }} {% trans "véhicule(s)" %}</p></div>
+  <div class="tr-chips mb-3">
+    <div class="tr-chip total">{% trans "Véhicules" %}<b>{{ n_total }}</b></div>
+    <div class="tr-chip">{% trans "Passages" %}<b>{{ n_passages }}</b></div>
+    <div class="tr-chip">{% trans "Ayant traversé plusieurs postes" %}<b>{{ n_multi }}</b></div>
+  </div>
+  <div class="no-print mb-2"><a class="tr-btn-ghost text-decoration-none" href="?{{ qs_rapport }}&export=xlsx">Excel</a>
+    <button class="tr-btn-ghost" onclick="window.print()">{% trans "Imprimer" %}</button></div>
+  {% if tronque %}<div class="tr-avert">{% trans "Seuls les 500 premiers véhicules sont affichés ; l'export Excel contient tout." %}</div>{% endif %}
+  <div class="tr-panel"><div class="tr-scroll"><table class="tr-table">
+    <thead><tr><th>{% trans "Immatriculation" %}</th><th>{% trans "Type" %}</th><th class="num">{% trans "Passages" %}</th><th class="num">{% trans "Postes traversés" %}</th>
+      <th>{% trans "Postes et dates" %}</th><th>{% trans "Matériel transporté" %}</th></tr></thead>
+    <tbody>{% for l in lignes %}<tr>
+      <td><b>{{ l.plaque }}</b></td><td>{{ l.type_libelle }}</td><td class="num">{{ l.n_passages }}</td><td class="num"><b>{{ l.n_postes }}</b></td>
+      <td>{% for nom, dates in l.postes %}<div><b>{{ nom }}</b> : {% for d in dates %}{{ d|date:"d/m/Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endfor %}</td>
+      <td>{% for m, n in l.materiels %}<span class="mc-tag {% if m == 'À vide' %}vide{% endif %}">{{ m }}{% if n > 1 %} ×{{ n }}{% endif %}</span> {% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">{% trans "Aucun véhicule pour ces critères." %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}{% include "inventaire/marchandises/_commun_js.html" %}{% endblock %}

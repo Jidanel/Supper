@@ -1,0 +1,23 @@
+{# templates/inventaire/marchandises/_ligne.html #}
+{% load i18n %}
+{# Une ligne = un véhicule (comme une ligne de la fiche papier). Variables : j, plaque, vtype, etat, chargement, types, etats, chargements #}
+<div class="mc-ligne tr-panel" data-j="{{ j }}" style="padding:.7rem .9rem">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <span class="mc-num fw-bold text-muted" style="min-width:2rem">#</span>
+    {# Immatriculation (texte libre, normalisée côté serveur) #}
+    <input type="text" class="form-control mc-plaque" style="max-width:210px" maxlength="30" name="v-{{ j }}-plaque" value="{{ plaque }}"
+           placeholder="{% trans 'Immatriculation (ex. LT 123 AB)' %}" autocomplete="off" aria-label="{% trans 'Immatriculation' %}">
+    <button type="button" class="btn btn-outline-danger btn-sm js-retirer ms-auto" title="{% trans 'Retirer ce véhicule' %}">−</button>
+  </div>
+  <div class="d-flex flex-wrap gap-3 align-items-center">
+    {# Type de véhicule : Cargo, Semi-remorque/Remorque, Citerne, Benne #}
+    <div class="tr-seg">{% for code, lib in types %}<label><input type="radio" name="v-{{ j }}-type" value="{{ code }}" {% if vtype == code %}checked{% endif %}><span>{{ lib }}</span></label>{% endfor %}</div>
+    {# Chargé (C) ou à vide (V) #}
+    <div class="tr-seg">{% for code, lib in etats %}<label><input type="radio" name="v-{{ j }}-etat" value="{{ code }}" class="js-etat" {% if etat == code %}checked{% endif %}><span>{{ lib }}</span></label>{% endfor %}</div>
+  </div>
+  {# Chargement visible : seulement si chargé #}
+  <div class="tr-seg mc-contenu mt-2" {% if etat != 'C' %}style="display:none"{% endif %}>
+    <em class="tr-sep" style="margin-left:0">{% trans "Chargement visible :" %}</em>
+    {% for code, lib in chargements %}<label><input type="radio" name="v-{{ j }}-chargement" value="{{ code }}" {% if chargement == code %}checked{% endif %}><span>{{ lib }}</span></label>{% endfor %}
+  </div>
+</div>
