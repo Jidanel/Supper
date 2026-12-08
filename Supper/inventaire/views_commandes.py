@@ -1309,12 +1309,11 @@ def creer_livraison_etape1(request):
     if request.method == 'POST':
         # Récupérer les postes cochés (MULTIPLE)
         postes_ids = request.POST.getlist('postes')
-        date_livraison = request.POST.get('date_livraison')
         exercice_recharges = request.POST.get('exercice_recharges')
         observations = request.POST.get('observations', '')
 
         # Si tous les champs requis sont remplis, passer à l'étape 2
-        if commande_id and postes_ids and date_livraison and exercice_recharges:
+        if commande_id and postes_ids and exercice_recharges:
             # Vérifier que les postes appartiennent à la commande
             try:
                 details_valides = DetailCommandePoste.objects.filter(
@@ -1328,7 +1327,6 @@ def creer_livraison_etape1(request):
                     # Stocker en session
                     request.session['livraison_commande_id'] = int(commande_id)
                     request.session['livraison_postes_ids'] = [int(pid) for pid in postes_ids]
-                    request.session['livraison_date'] = date_livraison
                     request.session['livraison_exercice'] = int(exercice_recharges)
                     request.session['livraison_observations'] = observations
 
@@ -1339,7 +1337,6 @@ def creer_livraison_etape1(request):
                         details={
                             'commande_id': commande_id,
                             'postes_ids': postes_ids,
-                            'date_livraison': date_livraison,
                         },
                         niveau='info'
                     )
@@ -1361,9 +1358,6 @@ def creer_livraison_etape1(request):
         (annee_courante, str(annee_courante)),
     ]
 
-    # Date par défaut
-    date_defaut = timezone.now().date().isoformat()
-
     # Postes pré-cochés (en cas de rechargement)
     postes_coches = request.POST.getlist('postes') if request.method == 'POST' else []
 
@@ -1374,11 +1368,9 @@ def creer_livraison_etape1(request):
         'postes_coches': [int(p) for p in postes_coches],
         'exercices': exercices,
         'exercice_defaut': annee_courante,
-        'date_defaut': date_defaut,
         'title': 'Créer une Livraison - Étape 1: Sélection',
         'etape': 1,
         # Conserver les valeurs du formulaire
-        'date_livraison': request.POST.get('date_livraison', date_defaut),
         'exercice_recharges': request.POST.get('exercice_recharges', str(annee_courante)),
         'observations': request.POST.get('observations', ''),
     }
@@ -1403,21 +1395,14 @@ def creer_livraison_etape2(request):
     # Récupérer les données de session
     commande_id = request.session.get('livraison_commande_id')
     postes_ids = request.session.get('livraison_postes_ids', [])
-    date_str = request.session.get('livraison_date')
     exercice = request.session.get('livraison_exercice')
     observations = request.session.get('livraison_observations', '')
 
-    if not all([commande_id, postes_ids, date_str, exercice]):
+    if not all([commande_id, postes_ids, exercice]):
         messages.warning(request, "Session expirée. Veuillez recommencer.")
         return redirect('inventaire:creer_livraison_etape1')
 
     commande = get_object_or_404(CommandeTickets, id=commande_id)
-
-    # Parser la date
-    try:
-        date_livraison = timezone.datetime.strptime(date_str, '%Y-%m-%d').date()
-    except ValueError:
-        date_livraison = timezone.now().date()
 
     # Récupérer les postes et leurs détails de commande
     postes_data = []
@@ -1474,6 +1459,9 @@ def creer_livraison_etape2(request):
                 'carnets_restants': carnets_restants,
                 'taux_livraison': round((carnets_deja_livres / carnets_commandes * 100) if carnets_commandes > 0 else 0, 2),
                 'has_recharges': len(recharges_list) > 0,
+                # Valeurs postées (conservées si la validation échoue) : date propre au poste et recharges cochées
+                'date_saisie': request.POST.get(f'date_livraison_{poste.id}', ''),
+                'coches': {int(x) for x in request.POST.getlist(f'recharges_{poste.id}') if x.isdigit()},
             })
 
         except (Poste.DoesNotExist, DetailCommandePoste.DoesNotExist):
@@ -1484,7 +1472,21 @@ def creer_livraison_etape2(request):
         return redirect('inventaire:creer_livraison_etape1')
 
     # Traitement POST: création des livraisons
+    erreurs_dates = []
     if request.method == 'POST':
+        # La date de livraison est propre à chaque poste (accusé de réception) : obligatoire dès qu'une recharge est cochée
+        dates_postes = {}
+        for pd in postes_data:
+            if not request.POST.getlist(f'recharges_{pd["poste"].id}'):
+                continue  # Poste ignoré : pas de date nécessaire
+            brut = (request.POST.get(f'date_livraison_{pd["poste"].id}') or '').strip()
+            try:
+                dates_postes[pd['poste'].id] = timezone.datetime.strptime(brut, '%Y-%m-%d').date()
+            except ValueError:
+                erreurs_dates.append(pd['poste'].nom)
+        if erreurs_dates:
+            messages.error(request, "Date de livraison manquante ou invalide pour : " + ", ".join(erreurs_dates) + ".")
+    if request.method == 'POST' and not erreurs_dates:
         try:
             with transaction.atomic():
                 livraisons_creees = 0
@@ -1525,7 +1527,7 @@ def creer_livraison_etape2(request):
                         commande=commande,
                         detail_commande=detail_commande,
                         poste=poste,
-                        date_livraison=date_livraison,
+                        date_livraison=dates_postes[poste.id],
                         montant_livre=montant_livre,
                         nombre_tickets_livres=tickets_livres,
                         nombre_carnets_livres=carnets_livres,
@@ -1546,7 +1548,7 @@ def creer_livraison_etape2(request):
 
                 # Nettoyer la session
                 for key in ['livraison_commande_id', 'livraison_postes_ids',
-                           'livraison_date', 'livraison_exercice', 'livraison_observations']:
+                           'livraison_exercice', 'livraison_observations']:
                     request.session.pop(key, None)
 
                 log_user_action(
@@ -1581,7 +1583,6 @@ def creer_livraison_etape2(request):
     context = {
         'commande': commande,
         'postes_data': postes_data,
-        'date_livraison': date_livraison,
         'exercice': exercice,
         'observations': observations,
         'nb_postes': len(postes_data),

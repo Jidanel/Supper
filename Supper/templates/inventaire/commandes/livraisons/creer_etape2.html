@@ -453,8 +453,8 @@
                 <div class="value">N°{{ commande.numero_commande }} - {{ commande.exercice }}</div>
             </div>
             <div class="recap-item">
-                <div class="label">Date livraison</div>
-                <div class="value">{{ date_livraison|date:"d/m/Y" }}</div>
+                <div class="label">Date de livraison</div>
+                <div class="value">Saisie pour chaque poste</div>
             </div>
             <div class="recap-item">
                 <div class="label">Exercice recharges</div>
@@ -505,6 +505,15 @@
             
             <div class="poste-card-body">
                 {% if poste_data.has_recharges %}
+                {# Date de livraison (accusé de réception) propre à ce poste #}
+                <div class="recharges-actions" style="justify-content: flex-start; gap: 12px;">
+                    <label for="date_{{ poste_data.poste.id }}" style="margin:0; font-weight:600;"><i class="fas fa-calendar-alt"></i> Date de livraison</label>
+                    <input type="date" name="date_livraison_{{ poste_data.poste.id }}" id="date_{{ poste_data.poste.id }}" class="date-poste"
+                           value="{{ poste_data.date_saisie }}" style="padding:8px 10px; border:1px solid var(--border-color); border-radius:6px;">
+                    <button type="button" class="btn-sm" onclick="copierDateVersSuivants({{ poste_data.poste.id }})" title="Recopier cette date sur les postes suivants (sans la modifier s'ils en ont déjà une)">
+                        <i class="fas fa-arrow-down"></i> Même date pour les suivants
+                    </button>
+                </div>
                 <div class="recharges-actions">
                     <span class="recharges-count" id="count_{{ poste_data.poste.id }}">
                         0 recharge(s) sélectionnée(s)
@@ -541,6 +550,7 @@
                                        data-poste="{{ poste_data.poste.id }}"
                                        data-carnets="{{ r.nombre_carnets }}"
                                        data-montant="{{ r.montant }}"
+                                       {% if r.id in poste_data.coches %}checked{% endif %}
                                        onchange="updatePosteCount({{ poste_data.poste.id }})">
                             </td>
                             <td>{{ r.date|date:"d/m/Y" }}</td>
@@ -630,6 +640,28 @@ function deselectionnerToutPoste(posteId) {
     checkboxes.forEach(cb => cb.checked = false);
     updatePosteCount(posteId);
 }
+
+// Recopie la date d'un poste sur les postes suivants qui n'en ont pas encore
+function copierDateVersSuivants(posteId) {
+    const champs = Array.from(document.querySelectorAll('.date-poste'));
+    const i = champs.findIndex(c => c.id === 'date_' + posteId);
+    if (i < 0 || !champs[i].value) { alert('Saisissez d\'abord la date de ce poste.'); return; }
+    for (let k = i + 1; k < champs.length; k++) { if (!champs[k].value) champs[k].value = champs[i].value; }
+}
+
+// Contrôle avant envoi : chaque poste ayant des recharges cochées doit avoir une date
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('form-livraison-etape2').addEventListener('submit', function(e) {
+        let manquants = [];
+        document.querySelectorAll('.date-poste').forEach(function(champ) {
+            const id = champ.id.replace('date_', '');
+            const coche = document.querySelectorAll('input[name="recharges_' + id + '"]:checked').length > 0;
+            champ.style.borderColor = (coche && !champ.value) ? '#dc3545' : '';
+            if (coche && !champ.value) manquants.push(champ);
+        });
+        if (manquants.length) { e.preventDefault(); manquants[0].focus(); alert('Renseignez la date de livraison de chaque poste dont des recharges sont cochées (' + manquants.length + ' manquante(s)).'); }
+    });
+});
 
 // Activer/désactiver le bouton Valider
 function updateBtnValider() {
