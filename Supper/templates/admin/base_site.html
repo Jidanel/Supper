@@ -2388,5 +2388,28 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="{% static 'js/supper-theme.js' %}?v=2"></script>
 {% block extra_js %}{% endblock %}
 
+{% if user.is_authenticated %}
+<script>
+/* Maintien de session : sur toute page contenant un formulaire d'envoi (saisies), un signal est envoyé toutes les 4 minutes
+   pour que la session ne s'éteigne pas pendant une longue saisie. Si la session est déjà expirée, un avertissement s'affiche. */
+(function () {
+  if (!document.querySelector('form[method="post" i]')) return;            // pages sans formulaire : rien à protéger
+  var url = "{% url 'common:ping_session' %}", avert = null;
+  function ping() {
+    if (document.hidden) return;                                            // onglet masqué : on attend son retour
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) {
+      if (r.status === 401 && !avert) {                                     // session expirée : on prévient l'utilisateur
+        avert = document.createElement('div');
+        avert.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b00020;color:#fff;padding:10px 14px;text-align:center;font-weight:600';
+        avert.textContent = "{% trans 'Votre session a expiré. Ouvrez la page de connexion dans un autre onglet, reconnectez-vous, puis validez ici.' %}";
+        document.body.appendChild(avert);
+      }
+    }).catch(function () {});                                               // coupure réseau : on réessaiera
+  }
+  setInterval(ping, 4 * 60 * 1000);                                         // toutes les 4 minutes
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(); });   // au retour sur l'onglet
+})();
+</script>
+{% endif %}
 </body>
 </html>

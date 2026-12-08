@@ -5,6 +5,8 @@
 from django.urls import path
 from . import views
 from django.shortcuts import redirect
+from django.http import HttpResponse  # Réponse vide du ping
+from django.views.decorators.cache import never_cache  # Jamais mis en cache
 
 app_name = 'common'
 
@@ -17,7 +19,17 @@ def accueil_intelligent(request):
     # Utilisateur connecté → Dashboard admin pour tous (temporaire)
     return redirect('/admin/')
 
+@never_cache
+def ping_session(request):
+    """Signal de maintien de session : appelé par les pages de saisie toutes les 4 minutes.
+    Chaque requête relance le compteur d'inactivité (SESSION_SAVE_EVERY_REQUEST). 204 = session vivante ; 401 = session expirée."""
+    if not request.user.is_authenticated:
+        return HttpResponse(status=401)  # Session déjà expirée : la page affichera un avertissement
+    return HttpResponse(status=204)  # Rien à renvoyer
+
+
 urlpatterns = [
+    path('api/ping/', ping_session, name='ping_session'),  # Maintien de session pendant les longues saisies
     # Dashboard principal (redirection intelligente selon rôle)
      path('dashboard/', accueil_intelligent, name='dashboard'),
      path('', views.index_dashboard, name='dashboard'),
