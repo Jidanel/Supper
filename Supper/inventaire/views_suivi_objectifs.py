@@ -87,7 +87,7 @@ def _export_xlsx(etat, debut, fin, base, jour):
     ws.append([f"Suivi des objectifs du {debut:%d/%m/%Y} au {fin:%d/%m/%Y} (base {base})"])
     ws['A1'].font = Font(bold=True)
     ws.append(['Type', 'Région', 'Poste / station', 'Objectif période', f'Réalisation du {jour:%d/%m/%Y}', 'Nature (jour)', 'Réalisation de la période',
-               'Reste à réaliser', 'Taux %', 'dont reçus Campost', 'dont recettes saisies', 'Recettes déclarées (période)', 'Écart reçus Campost − déclarées (négatif = manquant)', 'Source', 'Objectif annuel', 'Réalisé depuis le 1er janvier', 'Taux annuel %'])
+               'Reste à réaliser', 'Taux %', 'dont reçus Campost', 'dont recettes (jours sans reversements)', 'Recettes déclarées (période)', 'Écart reçus Campost − déclarées (négatif = manquant)', 'Source', 'Objectif annuel', 'Réalisé depuis le 1er janvier', 'Taux annuel %'])
     for c in ws[2]:
         c.font = Font(bold=True)
     for l in etat['lignes']:

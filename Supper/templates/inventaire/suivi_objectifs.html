@@ -73,7 +73,7 @@
           <th>{% trans "Poste / station" %}</th><th class="text-end">{% trans "Objectif période" %}</th>
           <th class="text-end">{% trans "Réalisation du" %} {{ jour|date:"d/m" }}</th><th class="text-end">{% trans "Réalisation de la période" %}</th>
           <th class="text-end">{% trans "Reste à réaliser" %}</th><th style="min-width:120px">{% trans "Taux" %}</th>
-          <th class="text-end">{% trans "dont reçus Campost" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th class="text-end">{% trans "Recettes déclarées (période)" %}</th><th class="text-end" title="{% trans "Reçus Campost (reversements) − recettes déclarées. Négatif en rouge : manquant." %}">{% trans "Écart reçus Campost − déclarées" %}</th><th>{% trans "Source" %}</th>
+          <th class="text-end">{% trans "dont reçus Campost" %}</th><th class="text-end">{% trans "dont recettes (jours sans reversements)" %}</th><th class="text-end">{% trans "Recettes déclarées (période)" %}</th><th class="text-end" title="{% trans "Reçus Campost (reversements) − recettes déclarées. Négatif en rouge : manquant." %}">{% trans "Écart reçus Campost − déclarées" %}</th><th>{% trans "Source" %}</th>
           <th class="text-end">{% trans "Objectif annuel" %}</th><th class="text-end">{% trans "Depuis 1er janv." %}</th><th class="text-end">{% trans "Taux annuel" %}</th></tr></thead>
         <tbody>
         {% for l in etat.lignes %}
