@@ -6,6 +6,7 @@
 <style>
   .so-bon { color: #0a7a2f; font-weight: 700; } .so-moy { color: #b36b00; font-weight: 700; } .so-bas { color: #b00020; font-weight: 700; }
   .so-barre { background: #e9ecef; border-radius: 4px; height: 8px; min-width: 70px; } .so-barre > div { height: 8px; border-radius: 4px; }
+  .so-ecart-neg { color: #c62828; font-weight: 700; } .so-ecart-pos { color: #1565c0; font-weight: 600; }
   .so-tot td { font-weight: 700; background: #f1f3f5; } .so-reg td { background: #eef3fb; font-weight: 600; }
   @media print { nav, .navbar, header, footer, .noprint, .btn { display: none !important; } body { font-size: 10px; } }
 </style>
@@ -38,7 +39,7 @@
       <button name="export" value="xlsx" class="btn btn-outline-success"><i class="fas fa-file-excel me-1"></i>{% trans "Export Excel" %}</button>
       <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>{% trans "Imprimer" %}</button>
     </div>
-    <small class="text-muted mt-2">{% trans "Réalisé : un jour couvert par une quittance compte pour la quittance (prioritaire) ; un jour sans quittance compte pour la recette saisie ; sinon 0." %}<br>{% trans "Réalisation du jour : quittance journalière du jour ; pour un reversement par décade, la recette saisie du jour, sinon le reversement ÷ nombre de jours (arrondi à 500 F) ; sans quittance couvrant le jour : 0." %}</small>
+    <small class="text-muted mt-2">{% trans "Réalisé : un jour couvert par un reçu Campost compte pour le reçu (prioritaire) ; un jour sans reçu compte pour la recette saisie ; sinon 0." %}<br>{% trans "Réalisation du jour : reçu Campost journalier du jour ; pour un reversement par décade, la recette saisie du jour, sinon le reversement ÷ nombre de jours (arrondi à 500 F) ; sans reçu couvrant le jour : 0." %}</small>
   </form>
 
   {% if erreur %}<div class="alert alert-danger">{{ erreur }}</div>{% endif %}
@@ -54,7 +55,8 @@
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Objectif de la période" %}</div><div class="h5 mb-0">{{ t.objectif|floatformat:0|format_milliers }}</div></div></div>
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Réalisé" %}</div><div class="h5 mb-0">{{ t.realise|floatformat:0|format_milliers }}</div>
       <div class="small text-muted">{% trans "du" %} {{ jour|date:"d/m" }} : <strong>{{ t.realise_jour|floatformat:0|format_milliers }}</strong></div>
-      <div class="small text-muted">{% trans "quittances" %} {{ t.realise_quittance|floatformat:0|format_milliers }} · {% trans "recettes" %} {{ t.realise_recettes|floatformat:0|format_milliers }}</div></div></div>
+      <div class="small text-muted">{% trans "reçus Campost" %} {{ t.realise_quittance|floatformat:0|format_milliers }} · {% trans "recettes" %} {{ t.realise_recettes|floatformat:0|format_milliers }}</div>
+      <div class="small text-muted">{% trans "Recettes déclarées" %} {{ t.recettes_declarees|floatformat:0|format_milliers }} · {% trans "écart (reçus Campost − déclarées)" %} {{ t.ecart_reversement|floatformat:0|format_milliers }}</div></div></div>
     <div class="col-6 col-md-3"><div class="card card-body text-center"><div class="text-muted small">{% trans "Taux de réalisation" %}</div>
       <div class="h5 mb-0 {% if t.taux >= 100 %}so-bon{% elif t.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ t.taux|floatformat:1 }} %</div>
       <div class="small text-muted">{% trans "reste" %} {{ t.reste|floatformat:0|format_milliers }}</div></div></div>
@@ -71,11 +73,11 @@
           <th>{% trans "Poste / station" %}</th><th class="text-end">{% trans "Objectif période" %}</th>
           <th class="text-end">{% trans "Réalisation du" %} {{ jour|date:"d/m" }}</th><th class="text-end">{% trans "Réalisation de la période" %}</th>
           <th class="text-end">{% trans "Reste à réaliser" %}</th><th style="min-width:120px">{% trans "Taux" %}</th>
-          <th class="text-end">{% trans "dont quittances" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th>{% trans "Source" %}</th>
+          <th class="text-end">{% trans "dont reçus Campost" %}</th><th class="text-end">{% trans "dont recettes" %}</th><th class="text-end">{% trans "Recettes déclarées (période)" %}</th><th class="text-end" title="{% trans "Reçus Campost (reversements) − recettes déclarées. Négatif en rouge : manquant." %}">{% trans "Écart reçus Campost − déclarées" %}</th><th>{% trans "Source" %}</th>
           <th class="text-end">{% trans "Objectif annuel" %}</th><th class="text-end">{% trans "Depuis 1er janv." %}</th><th class="text-end">{% trans "Taux annuel" %}</th></tr></thead>
         <tbody>
         {% for l in etat.lignes %}
-          {% ifchanged l.type %}<tr class="so-reg"><td colspan="12">{% if l.type == 'pesage' %}{% trans "STATIONS DE PESAGE" %}{% else %}{% trans "POSTES DE PÉAGE" %}{% endif %}
+          {% ifchanged l.type %}<tr class="so-reg"><td colspan="14">{% if l.type == 'pesage' %}{% trans "STATIONS DE PESAGE" %}{% else %}{% trans "POSTES DE PÉAGE" %}{% endif %}
             — {% trans "Total" %} : {% if l.type == 'pesage' %}{{ etat.par_type.pesage.realise|floatformat:0|format_milliers }} / {{ etat.par_type.pesage.objectif|floatformat:0|format_milliers }} ({{ etat.par_type.pesage.taux|floatformat:1 }} %){% else %}{{ etat.par_type.peage.realise|floatformat:0|format_milliers }} / {{ etat.par_type.peage.objectif|floatformat:0|format_milliers }} ({{ etat.par_type.peage.taux|floatformat:1 }} %){% endif %}</td></tr>{% endifchanged %}
           <tr>
             <td>{{ l.poste.nom }} <span class="text-muted small">{{ l.region }}</span></td>
@@ -87,6 +89,8 @@
               <div class="so-barre"><div style="width: {% if l.taux > 100 %}100{% else %}{{ l.taux|floatformat:0 }}{% endif %}%; background: {% if l.taux >= 100 %}#0a7a2f{% elif l.taux >= 70 %}#e8a317{% else %}#c62828{% endif %};"></div></div></td>
             <td class="text-end">{{ l.realise_quittance|floatformat:0|format_milliers }}</td>
             <td class="text-end">{{ l.realise_recettes|floatformat:0|format_milliers }}</td>
+            <td class="text-end">{{ l.recettes_declarees|floatformat:0|format_milliers }}</td>
+            <td class="text-end {% if l.ecart_reversement < 0 %}so-ecart-neg{% elif l.ecart_reversement > 0 %}so-ecart-pos{% endif %}">{{ l.ecart_reversement|floatformat:0|format_milliers }}</td>
             <td class="small">{{ l.source_libelle }}</td>
             <td class="text-end">{{ l.objectif_annuel|floatformat:0|format_milliers }}</td>
             <td class="text-end">{{ l.realise_annee|floatformat:0|format_milliers }}</td>
@@ -98,7 +102,7 @@
           <td class="text-end">{{ etat.total.realise_jour|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise|floatformat:0|format_milliers }}</td>
           <td class="text-end">{{ etat.total.reste|floatformat:0|format_milliers }}</td>
           <td class="{% if etat.total.taux >= 100 %}so-bon{% elif etat.total.taux >= 70 %}so-moy{% else %}so-bas{% endif %}">{{ etat.total.taux|floatformat:1 }} %</td>
-          <td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_recettes|floatformat:0|format_milliers }}</td><td></td>
+          <td class="text-end">{{ etat.total.realise_quittance|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_recettes|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.recettes_declarees|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.ecart_reversement|floatformat:0|format_milliers }}</td><td></td>
           <td class="text-end">{{ etat.total.objectif_annuel|floatformat:0|format_milliers }}</td><td class="text-end">{{ etat.total.realise_annee|floatformat:0|format_milliers }}</td>
           <td class="text-end">{{ etat.total.taux_annuel|floatformat:1 }} %</td></tr></tfoot>
       </table>

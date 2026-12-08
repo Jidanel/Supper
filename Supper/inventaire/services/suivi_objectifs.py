@@ -17,8 +17,8 @@ from django.utils import timezone  # Passage UTC -> heure locale
 
 ZERO = Decimal('0')  # Zéro décimal
 MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
-LIBELLES_MODE_JOUR = {'quittance': 'Quittance du jour', 'recette': 'Recette du jour', 'estime': 'Estimée (reversement ÷ jours)', 'aucune': '—'}
-LIBELLES_SOURCE = {'quittances': 'Quittances', 'recettes': 'Recettes saisies', 'mixte': 'Quittances + recettes', 'aucune': '—'}
+LIBELLES_MODE_JOUR = {'quittance': 'Reçu Campost du jour', 'recette': 'Recette du jour', 'estime': 'Estimée (reversement ÷ jours)', 'aucune': '—'}
+LIBELLES_SOURCE = {'quittances': 'Reçus Campost', 'recettes': 'Recettes saisies', 'mixte': 'Reçus Campost + recettes', 'aucune': '—'}
 
 
 def _jours(debut, fin):
@@ -68,8 +68,10 @@ def realise_periode(type_poste, debut, fin, poste_ids):
     for pid in set(montant_q) | set(recettes):
         non_q = sum((m for j, m in recettes.get(pid, {}).items() if j not in couverts[pid] and debut <= j <= fin), ZERO)
         q_total = montant_q.get(pid, ZERO)
+        declarees = sum((m for j, m in recettes.get(pid, {}).items() if debut <= j <= fin), ZERO)  # Toutes les recettes saisies de la période
         source = 'mixte' if q_total and non_q else 'quittances' if q_total else 'recettes' if non_q else 'aucune'
-        resultat[pid] = {'quittance': q_total, 'recettes': non_q, 'total': q_total + non_q, 'source': source, 'nb_quittances': nb.get(pid, 0)}
+        resultat[pid] = {'quittance': q_total, 'recettes': non_q, 'total': q_total + non_q, 'source': source, 'nb_quittances': nb.get(pid, 0),
+                         'declarees': declarees, 'ecart': q_total - declarees}  # écart = quittances − recettes déclarées (négatif = manquant)
     return resultat
 
 
@@ -163,7 +165,8 @@ def _total(lignes):
     obj = sum((l['objectif'] for l in lignes), ZERO)
     rea = sum((l['realise'] for l in lignes), ZERO)
     return {'objectif': obj, 'realise': rea, 'realise_quittance': sum((l['realise_quittance'] for l in lignes), ZERO),
-            'realise_recettes': sum((l['realise_recettes'] for l in lignes), ZERO), 'realise_jour': sum((l['realise_jour'] for l in lignes), ZERO), 'reste': obj - rea, 'taux': _taux(rea, obj),
+            'realise_recettes': sum((l['realise_recettes'] for l in lignes), ZERO),
+            'recettes_declarees': sum((l['recettes_declarees'] for l in lignes), ZERO), 'ecart_reversement': sum((l['ecart_reversement'] for l in lignes), ZERO), 'realise_jour': sum((l['realise_jour'] for l in lignes), ZERO), 'reste': obj - rea, 'taux': _taux(rea, obj),
             'objectif_annuel': sum((l['objectif_annuel'] for l in lignes), ZERO),
             'realise_annee': sum((l['realise_annee'] for l in lignes), ZERO),
             'taux_annuel': _taux(sum((l['realise_annee'] for l in lignes), ZERO), sum((l['objectif_annuel'] for l in lignes), ZERO)),
@@ -188,7 +191,7 @@ def etat_suivi(postes, debut, fin, base, jour=None):
         rj = realise_jour(type_poste, jour, ids)
         obj = objectifs_periode(type_poste, debut, fin, ids, base)
         obj_an = objectifs_periode(type_poste, debut_annee, datetime.date(fin.year, 12, 31), ids, 'annuel')
-        vide = {'quittance': ZERO, 'recettes': ZERO, 'total': ZERO, 'source': 'aucune', 'nb_quittances': 0}
+        vide = {'quittance': ZERO, 'recettes': ZERO, 'total': ZERO, 'source': 'aucune', 'nb_quittances': 0, 'declarees': ZERO, 'ecart': ZERO}
         for p in sel:
             r = rea.get(p.pk, vide)
             o = obj[p.pk]['objectif']
@@ -199,7 +202,7 @@ def etat_suivi(postes, debut, fin, base, jour=None):
                 'mode_jour_libelle': LIBELLES_MODE_JOUR[rj.get(p.pk, {'mode': 'aucune'})['mode']],
                 'poste': p, 'type': type_poste, 'region': getattr(p.region, 'nom', '') or '',
                 'objectif': o.quantize(Decimal('1')), 'realise': r['total'], 'realise_quittance': r['quittance'],
-                'realise_recettes': r['recettes'], 'source': r['source'], 'source_libelle': LIBELLES_SOURCE[r['source']],
+                'realise_recettes': r['recettes'], 'recettes_declarees': r['declarees'], 'ecart_reversement': r['ecart'], 'source': r['source'], 'source_libelle': LIBELLES_SOURCE[r['source']],
                 'nb_quittances': r['nb_quittances'], 'reste': o.quantize(Decimal('1')) - r['total'], 'taux': _taux(r['total'], o),
                 'objectif_annuel': oa, 'realise_annee': ra, 'taux_annuel': _taux(ra, oa),
                 'mois_sans_objectif': obj[p.pk]['mois_sans_objectif']})
