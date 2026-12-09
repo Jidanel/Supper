@@ -1312,6 +1312,9 @@
                                     <a class="dropdown-item rounded" href="{% url 'inventaire:liste_livraisons' %}">
                                         <i class="fas fa-boxes-packing me-2 text-warning"></i>{% trans "Liste Livraisons" %}
                                     </a>
+                                    <a class="dropdown-item rounded" href="{% url 'inventaire:etat_commandes_livraisons' %}">
+                                        <i class="fas fa-table-list me-2 text-primary"></i>{% trans "État commandes/livraisons par poste" %}
+                                    </a>
                                     <a class="dropdown-item rounded" href="{% url 'inventaire:export_series_livrees' %}">
                                         <i class="fas fa-file-export me-2 text-success"></i>{% trans "Séries livrées par commande" %}
                                     </a>
@@ -2042,6 +2045,9 @@
                 </a>
                 <a class="dropdown-item" href="{% url 'inventaire:liste_livraisons' %}">
                     <i class="fas fa-boxes-packing me-2 text-warning"></i>{% trans "Liste Livraisons" %}
+                </a>
+                <a class="dropdown-item" href="{% url 'inventaire:etat_commandes_livraisons' %}">
+                    <i class="fas fa-table-list me-2 text-primary"></i>{% trans "État commandes/livraisons par poste" %}
                 </a>
                 <a class="dropdown-item" href="{% url 'inventaire:export_series_livrees' %}">
                     <i class="fas fa-file-export me-2 text-success"></i>{% trans "Séries livrées par commande" %}

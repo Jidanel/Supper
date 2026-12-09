@@ -33,6 +33,7 @@ from . import views_incident
 from . import views_historique_quittance
 from . import views_declaration_historiques  # Nouveau module : Déclaration des historiques
 from . import views_commandes
+from . import views_etat_livraisons
 from . import views_export_series  # Export des séries livrées par commande/poste
 from . import views_stats_prolifiques
 from . import views_transporteurs
@@ -573,6 +574,7 @@ event_sourcing_patterns = [
     path('livraisons/', views_commandes.liste_livraisons, name='liste_livraisons'),
     path('livraisons/creer/', views_commandes.creer_livraison_etape1, name='creer_livraison_etape1'),
     path('livraisons/creer/recharges/', views_commandes.creer_livraison_etape2, name='creer_livraison_etape2'),
+    path('livraisons/etat-postes/', views_etat_livraisons.etat_commandes_livraisons, name='etat_commandes_livraisons'),
     path('livraisons/commande/<int:commande_id>/', views_commandes.tableau_livraisons_commande, name='tableau_livraisons_commande'),
     path('livraisons/export-series/', views_export_series.export_series_livrees, name='export_series_livrees'),
     path('livraisons/<int:livraison_id>/modifier/', views_commandes.modifier_livraison, name='modifier_livraison'),

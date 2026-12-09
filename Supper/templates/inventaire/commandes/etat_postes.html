@@ -1,0 +1,75 @@
+{# templates/inventaire/commandes/etat_postes.html #}
+{# État des commandes et livraisons par poste : par commande, puis total de l'exercice du poste #}
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{% block title %}{% trans "État commandes et livraisons par poste" %} - SUPPER{% endblock %}
+{% block extra_css %}
+<style>
+  .ec { padding: 14px; max-width: 1200px; margin: 0 auto; } .ec h1 { font-size: 1.5rem; }
+  .ec-panel { background:#fff; border:1px solid #dee2e6; border-radius:10px; margin-bottom:14px; overflow:hidden; }
+  .ec-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .ec table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .ec th { background:#f1f5f9; padding:9px 10px; text-align:left; font-size:.78rem; text-transform:uppercase; color:#475569; white-space:nowrap; }
+  .ec td { padding:8px 10px; border-top:1px solid #eef1f4; vertical-align:middle; }
+  .ec .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .ec .poste td { background:#e8f0fb; font-weight:700; border-top:2px solid #c9d8ee; }
+  .ec .tot td { background:#f6f8fa; font-weight:700; }
+  .ec .gen td { background:#1f3a5f; color:#fff; font-weight:700; font-size:1rem; }
+  .ec .bar { height:6px; background:#e5e7eb; border-radius:4px; min-width:70px; } .ec .bar i { display:block; height:100%; border-radius:4px; }
+  .ec .ok { color:#0a7a2f; font-weight:700; } .ec .moy { color:#b26a00; font-weight:700; } .ec .bas { color:#c62828; font-weight:700; }
+  .ec .chips { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; } .ec .chip { background:#fff; border:1px solid #dee2e6; border-radius:10px; padding:8px 14px; }
+  .ec .chip b { display:block; font-size:1.2rem; }
+  .ec .filtres { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; padding:12px; align-items:end; }
+  .ec .filtres label { font-size:.8rem; font-weight:600; display:block; margin-bottom:3px; }
+  .ec-print { display:none; }
+  @media (max-width:767px) { .ec { padding:8px; } .ec h1 { font-size:1.2rem; } .ec input, .ec select { font-size:16px; min-height:44px; } }
+  @media print { .no-print { display:none !important; } .ec-print { display:block; } .ec { max-width:none; padding:0; } .ec-panel { border:none; } body { background:#fff; }
+    .ec .gen td, .ec .poste td, .ec .tot td { -webkit-print-color-adjust:exact; print-color-adjust:exact; } @page { size: A4 portrait; margin: 10mm; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="ec">
+  <h1>{% trans "État des commandes et livraisons par poste" %} — {{ exercice }}</h1>
+  <p class="text-muted">{% trans "Pour chaque poste : carnets commandés, livrés, reste à livrer et taux, commande par commande, puis le total de l'exercice." %}</p>
+  <div class="ec-print"><small>{% trans "Édité le" %} {{ maintenant|date:"d/m/Y H:i" }}</small></div>
+
+  <form method="get" class="ec-panel filtres no-print">
+    <div><label>{% trans "Exercice" %}</label><select name="exercice" class="form-select">{% for e in exercices %}<option value="{{ e }}" {% if e == exercice %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+    <div><label>{% trans "Région" %}</label><select name="region" class="form-select"><option value="">{% trans "Toutes" %}</option>{% for r in regions %}<option value="{{ r.id }}" {% if r.id == region_id %}selected{% endif %}>{{ r.nom }}</option>{% endfor %}</select></div>
+    <div><label>{% trans "Poste" %}</label><select name="poste" class="form-select"><option value="">{% trans "Tous les postes" %}</option>{% for p in postes %}<option value="{{ p.id }}" {% if p.id == poste_id %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></div>
+    <div class="d-flex gap-2 flex-wrap"><button class="btn btn-primary" type="submit"><i class="fas fa-filter"></i> {% trans "Afficher" %}</button>
+      <a class="btn btn-outline-success" href="?{{ qs }}{% if qs %}&{% endif %}export=xlsx"><i class="fas fa-file-excel"></i> Excel</a>
+      <button class="btn btn-outline-primary" type="button" onclick="window.print()"><i class="fas fa-print"></i> {% trans "Imprimer" %}</button></div>
+  </form>
+
+  <div class="chips">
+    <div class="chip">{% trans "Postes" %}<b>{{ etat.total.nb_postes }}</b></div>
+    <div class="chip">{% trans "Carnets commandés" %}<b>{{ etat.total.commandes|format_milliers }}</b></div>
+    <div class="chip">{% trans "Carnets livrés" %}<b>{{ etat.total.livres|format_milliers }}</b></div>
+    <div class="chip">{% trans "Reste à livrer" %}<b>{{ etat.total.reste|format_milliers }}</b></div>
+    <div class="chip">{% trans "Taux" %}<b>{{ etat.total.taux }} %</b></div>
+    <div class="chip">{% trans "Postes soldés" %}<b>{{ etat.total.nb_soldes }}</b></div>
+  </div>
+
+  <div class="ec-panel"><div class="ec-scroll"><table>
+    <thead><tr><th>{% trans "Commande" %}</th><th>{% trans "Période" %}</th><th class="num">{% trans "Carnets commandés" %}</th><th class="num">{% trans "Carnets livrés" %}</th>
+      <th class="num">{% trans "Reste à livrer" %}</th><th style="min-width:130px">{% trans "Taux" %}</th></tr></thead>
+    <tbody>
+    {% for p in etat.postes %}
+      <tr class="poste"><td colspan="6">{{ p.poste.nom }} <span style="font-weight:400; opacity:.75">{{ p.region }}</span></td></tr>
+      {% for l in p.lignes %}
+      <tr><td>{{ l.libelle }} <small class="text-muted">(N°{{ l.commande.numero_commande }})</small></td><td>{{ l.periode }}</td>
+        <td class="num">{{ l.commandes|format_milliers }}</td><td class="num">{{ l.livres|format_milliers }}</td><td class="num">{{ l.reste|format_milliers }}</td>
+        <td><span class="{% if l.taux >= 100 %}ok{% elif l.taux >= 50 %}moy{% else %}bas{% endif %}">{{ l.taux }} %</span>
+          <div class="bar"><i style="width:{% if l.taux > 100 %}100{% else %}{{ l.taux|floatformat:0 }}{% endif %}%; background:{% if l.taux >= 100 %}#0a7a2f{% elif l.taux >= 50 %}#e8a317{% else %}#c62828{% endif %}"></i></div></td></tr>
+      {% endfor %}
+      <tr class="tot"><td colspan="2">{% trans "TOTAL EXERCICE" %} {{ exercice }} — {{ p.poste.nom }} ({{ p.nb_commandes }} {% trans "commande(s)" %})</td>
+        <td class="num">{{ p.total_commandes|format_milliers }}</td><td class="num">{{ p.total_livres|format_milliers }}</td><td class="num">{{ p.total_reste|format_milliers }}</td>
+        <td><span class="{% if p.total_taux >= 100 %}ok{% elif p.total_taux >= 50 %}moy{% else %}bas{% endif %}">{{ p.total_taux }} %</span></td></tr>
+    {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">{% trans "Aucune commande pour ces critères." %}</td></tr>{% endfor %}
+    {% if etat.postes %}<tr class="gen"><td colspan="2">{% trans "TOTAL GÉNÉRAL" %} ({{ etat.total.nb_postes }} {% trans "postes" %})</td><td class="num">{{ etat.total.commandes|format_milliers }}</td>
+      <td class="num">{{ etat.total.livres|format_milliers }}</td><td class="num">{{ etat.total.reste|format_milliers }}</td><td>{{ etat.total.taux }} %</td></tr>{% endif %}
+    </tbody>
+  </table></div></div>
+</div>
+{% endblock %}
