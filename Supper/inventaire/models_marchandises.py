@@ -49,6 +49,7 @@ class Chargement(models.TextChoices):
     BT = 'BT', _('Bétail')
     CR = 'CR', _('Céréales / Vivres')
     MD = 'MD', _('Marchandises diverses / bâché')
+    NV = 'NV', _('Chargement non visible')   # véhicule chargé mais contenu invisible (camion bâché/fermé)
 
 
 class InventaireMarchandises(models.Model):
