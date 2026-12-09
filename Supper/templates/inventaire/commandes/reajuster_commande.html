@@ -1,0 +1,85 @@
+{# templates/inventaire/commandes/reajuster_commande.html #}
+{# Réajustement d'une commande : quantités rechargées depuis la base, modifiables, avec titre manuel #}
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .rj { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .rj-panel { background:#fff; border:1px solid #dee2e6; border-radius:10px; padding:14px; margin-bottom:14px; }
+  .rj table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .rj th { background:#f1f5f9; padding:8px 10px; text-align:left; font-size:.78rem; text-transform:uppercase; color:#475569; white-space:nowrap; }
+  .rj td { padding:7px 10px; border-top:1px solid #eef1f4; vertical-align:middle; }
+  .rj .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rj input[type=number] { width:110px; padding:6px 8px; border:1px solid #ced4da; border-radius:6px; text-align:right; }
+  .rj input.mod { background:#fff8e1; border-color:#e8a317; font-weight:700; }
+  .rj .region td { background:#e8f0fb; font-weight:700; }
+  .rj .delta-pos { color:#0a7a2f; font-weight:700; } .rj .delta-neg { color:#c62828; font-weight:700; }
+  .rj .err { background:#fdecea; border:1px solid #f5c6cb; color:#842029; border-radius:8px; padding:10px 14px; margin-bottom:12px; }
+  .rj .bar-total { position:sticky; bottom:0; background:#1f3a5f; color:#fff; padding:10px 16px; border-radius:10px; display:flex; gap:18px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .rj .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  @media (max-width:767px) { .rj { padding:8px; } .rj input, .rj textarea { font-size:16px; min-height:44px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="rj">
+  <h1 style="font-size:1.4rem">{% trans "Réajuster" %} : {{ commande.libelle_affichage }} — {{ commande.exercice }}</h1>
+  <p class="text-muted">{% trans "Les quantités ci-dessous sont celles enregistrées en base. Modifiez-les, donnez un titre à l'opération puis enregistrez. Les livraisons déjà faites sont conservées." %}</p>
+  {% if erreurs %}<div class="err">{% for e in erreurs %}<div>• {{ e }}</div>{% endfor %}</div>{% endif %}
+  {% if reajustements %}<div class="rj-panel"><strong>{% trans "Réajustements déjà enregistrés" %} :</strong>
+    {% for r in reajustements %}<div>{{ r.titre_affiche }} — {{ r.carnets_avant }} → {{ r.carnets_apres }} {% trans "carnets" %} ({{ r.date_creation|date:"d/m/Y" }})</div>{% endfor %}</div>{% endif %}
+  <form method="post" id="form-rj">{% csrf_token %}
+    <div class="rj-panel">
+      <label class="form-label fw-bold">{% trans "Titre de ce réajustement" %}</label>
+      <input type="text" name="titre" value="{{ titre_form }}" maxlength="255" class="form-control" placeholder="{{ titre_form }}">
+      <small class="text-muted">{% trans "Pré-rempli automatiquement ; vous pouvez le modifier librement." %}</small>
+      <label class="form-label fw-bold mt-3">{% trans "Motif / observations (facultatif)" %}</label>
+      <textarea name="motif" rows="2" class="form-control">{{ motif_form }}</textarea>
+    </div>
+    <div class="rj-panel"><div class="scroll"><table>
+      <thead><tr><th>{% trans "Poste" %}</th><th class="num">{% trans "Carnets actuels" %}</th><th class="num">{% trans "Déjà livrés" %}</th><th class="num">{% trans "Nouveau nombre" %}</th><th class="num">{% trans "Écart" %}</th></tr></thead>
+      <tbody>
+      {% regroup details by poste.region as groupes %}
+      {% for g in groupes %}
+        <tr class="region"><td colspan="5">{{ g.grouper.nom|default:"—" }}</td></tr>
+        {% for d in g.list %}
+        <tr><td>{{ d.poste.nom }}</td><td class="num">{{ d.nombre_carnets }}</td><td class="num">{{ d.carnets_livres }}</td>
+          <td class="num"><input type="number" name="carnets_{{ d.id }}" value="{{ d.saisie }}" min="{{ d.carnets_livres }}" step="1" data-orig="{{ d.nombre_carnets }}" class="rj-in"></td>
+          <td class="num"><span class="rj-delta">0</span></td></tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+    <div class="bar-total">
+      <div>{% trans "Avant" %} : <b>{{ total_actuel }}</b> &nbsp; {% trans "Après" %} : <b id="rj-apres">{{ total_actuel }}</b> &nbsp; {% trans "Écart" %} : <b id="rj-ecart">0</b> &nbsp; (<span id="rj-nb">0</span> {% trans "poste(s) modifié(s)" %})</div>
+      <div><a href="{% url 'inventaire:detail_commande' commande.id %}" class="btn btn-outline-light">{% trans "Annuler" %}</a>
+        <button type="submit" class="btn btn-warning fw-bold"><i class="fas fa-save"></i> {% trans "Enregistrer le réajustement" %}</button></div>
+    </div>
+  </form>
+</div>
+<script>
+// Recalcule écarts par ligne et totaux à chaque saisie
+(function () {
+  var inputs = document.querySelectorAll('.rj-in');                         // tous les champs de quantité
+  function maj() {
+    var apres = 0, nb = 0, orig = 0;                                        // cumuls
+    inputs.forEach(function (i) {
+      var o = parseInt(i.dataset.orig, 10) || 0, v = parseInt(i.value, 10); // ancienne / nouvelle valeur
+      if (isNaN(v)) v = o;
+      var d = v - o, cell = i.closest('tr').querySelector('.rj-delta');     // écart de la ligne
+      cell.textContent = (d > 0 ? '+' : '') + d;
+      cell.className = 'rj-delta ' + (d > 0 ? 'delta-pos' : (d < 0 ? 'delta-neg' : ''));
+      i.classList.toggle('mod', d !== 0);
+      if (d !== 0) nb++;
+      apres += v; orig += o;
+    });
+    document.getElementById('rj-apres').textContent = apres;
+    document.getElementById('rj-ecart').textContent = (apres - orig > 0 ? '+' : '') + (apres - orig);
+    document.getElementById('rj-nb').textContent = nb;
+  }
+  inputs.forEach(function (i) { i.addEventListener('input', maj); });
+  maj();
+})();
+</script>
+{% endblock %}

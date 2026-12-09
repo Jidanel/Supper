@@ -58,7 +58,7 @@
     {% for p in etat.postes %}
       <tr class="poste"><td colspan="6">{{ p.poste.nom }} <span style="font-weight:400; opacity:.75">{{ p.region }}</span></td></tr>
       {% for l in p.lignes %}
-      <tr><td>{{ l.libelle }} <small class="text-muted">(N°{{ l.commande.numero_commande }})</small></td><td>{{ l.periode }}</td>
+      <tr><td>{{ l.libelle }} {% if l.commande.nombre_reajustements %}<small class="text-muted">({{ l.commande.libelle_base }})</small>{% endif %}</td><td>{{ l.periode }}</td>
         <td class="num">{{ l.commandes|format_milliers }}</td><td class="num">{{ l.livres|format_milliers }}</td><td class="num">{{ l.reste|format_milliers }}</td>
         <td><span class="{% if l.taux >= 100 %}ok{% elif l.taux >= 50 %}moy{% else %}bas{% endif %}">{{ l.taux }} %</span>
           <div class="bar"><i style="width:{% if l.taux > 100 %}100{% else %}{{ l.taux|floatformat:0 }}{% endif %}%; background:{% if l.taux >= 100 %}#0a7a2f{% elif l.taux >= 50 %}#e8a317{% else %}#c62828{% endif %}"></i></div></td></tr>

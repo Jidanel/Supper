@@ -703,7 +703,8 @@ def simulateur_commandes_etape2(request):
 
     commande_existante = CommandeTickets.objects.filter(
         numero_commande=numero_commande,
-        exercice=exercice
+        exercice=exercice,
+        commande_parent__isnull=True          # un supplément n'est pas « la » commande n°X
     ).first()
 
     postes_existants = []
@@ -921,8 +922,10 @@ def liste_commandes(request):
 
     # Requête de base
     queryset = CommandeTickets.objects.all().select_related(
-        'cree_par', 'valide_par'
-    ).prefetch_related('details').order_by('-exercice', '-numero_commande', '-date_creation')
+        'cree_par', 'valide_par', 'commande_parent'
+    ).prefetch_related('details', 'reajustements').order_by(
+        '-exercice', '-numero_commande', 'numero_supplement', '-date_creation'   # suppléments juste sous leur commande
+    )
 
     # Appliquer les filtres
     if form.is_valid():
@@ -1013,7 +1016,7 @@ def detail_commande(request, commande_id):
         return redirect('common:dashboard')
 
     commande = get_object_or_404(
-        CommandeTickets.objects.select_related('cree_par', 'valide_par'),
+        CommandeTickets.objects.select_related('cree_par', 'valide_par', 'commande_parent').prefetch_related('reajustements'),
         id=commande_id
     )
 
@@ -1039,7 +1042,9 @@ def detail_commande(request, commande_id):
         'details': details,
         'peut_administrer': peut_administrer_commandes(user),
         'peut_livrer': peut_gerer_livraisons(user),
-        'title': f"Détail Commande n°{commande.numero_commande} - {commande.exercice}",
+        'reajustements': commande.reajustements.select_related('cree_par').order_by('numero'),   # historique
+        'supplements': commande.supplements.prefetch_related('reajustements').order_by('numero_supplement'),
+        'title': f"Détail {commande.libelle_affichage} - {commande.exercice}",
     }
 
     return render(request, 'inventaire/commandes/detail_commande.html', context)
@@ -1132,6 +1137,15 @@ def supprimer_commande(request, commande_id):
             request,
             "Impossible de supprimer cette commande car des livraisons y sont associées. "
             "Supprimez d'abord les livraisons."
+        )
+        return redirect('inventaire:detail_commande', commande_id=commande.id)
+
+    # Une commande qui a des suppléments ne peut pas être supprimée (il faut les détacher / supprimer avant)
+    if commande.supplements.exists():
+        messages.error(
+            request,
+            "Impossible de supprimer cette commande car elle a des suppléments. "
+            "Détachez ou supprimez d'abord ses suppléments."
         )
         return redirect('inventaire:detail_commande', commande_id=commande.id)
 
@@ -1268,7 +1282,9 @@ def creer_livraison_etape1(request):
     # Récupérer les commandes disponibles (validées ou en cours)
     commandes = CommandeTickets.objects.filter(
         statut__in=['validee', 'en_cours']
-    ).prefetch_related('details', 'details__poste').order_by('-exercice', '-numero_commande')
+    ).select_related('commande_parent').prefetch_related(
+        'details', 'details__poste', 'reajustements'
+    ).order_by('-exercice', '-numero_commande', 'numero_supplement')   # suppléments sous leur commande
 
     # Valeurs par défaut
     commande_selectionnee = None
@@ -2020,7 +2036,8 @@ def modifier_commande_etape1(request, commande_id):
                 if (numero_commande != commande.numero_commande or exercice != commande.exercice):
                     autre_commande = CommandeTickets.objects.filter(
                         numero_commande=numero_commande,
-                        exercice=exercice
+                        exercice=exercice,
+                        commande_parent__isnull=True      # les suppléments partagent le n° de leur principale
                     ).exclude(id=commande.id).first()
 
                     if autre_commande:

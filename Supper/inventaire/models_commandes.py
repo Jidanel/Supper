@@ -189,10 +189,38 @@ class CommandeTickets(models.Model):
         verbose_name=_("Validé par")
     )
 
+    # --- Suppléments : une commande peut être rattachée à une commande principale ---
+    commande_parent = models.ForeignKey(
+        'self',                                   # auto-référence : la commande principale
+        on_delete=models.PROTECT,                 # on ne supprime pas une commande qui a des suppléments
+        null=True,
+        blank=True,
+        related_name='supplements',               # parent.supplements.all()
+        verbose_name=_("Commande principale (si supplément)")
+    )
+
+    numero_supplement = models.PositiveIntegerField(
+        default=0,                                # 0 = commande principale ; 1, 2... = supplément n°
+        verbose_name=_("N° du supplément")
+    )
+
+    numero_origine = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name=_("N° de commande avant rattachement"),
+        help_text=_("Conservé pour pouvoir détacher un supplément")
+    )
+
+    # --- Réajustements : nombre de fois où la commande a été réajustée ---
+    nombre_reajustements = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_("Nombre de réajustements")
+    )
+
     class Meta:
         verbose_name = _("Commande de tickets")
         verbose_name_plural = _("Commandes de tickets")
-        ordering = ['-exercice', '-numero_commande', '-date_creation']
+        ordering = ['-exercice', '-numero_commande', 'numero_supplement', '-date_creation']
         indexes = [
             models.Index(fields=['exercice', 'numero_commande']),
             models.Index(fields=['statut']),
@@ -200,7 +228,7 @@ class CommandeTickets(models.Model):
         ]
 
     def __str__(self):
-        return f"Commande n°{self.numero_commande} - Exercice {self.exercice}"
+        return f"{self.libelle_affichage} - Exercice {self.exercice}"
 
     def save(self, *args, **kwargs):
         # Générer le titre automatiquement
@@ -270,19 +298,138 @@ class CommandeTickets(models.Model):
 
         return round((carnets_livres / self.nombre_carnets_total) * 100, 2)
 
+    # ------------------------------------------------------------------
+    # LIBELLÉS : commande, supplément, réajustement
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _ord_fem(n):
+        """1 -> « 1ère », 2 -> « 2e » (pour « commande »)."""
+        return "1ère" if n == 1 else f"{n}e"
+
+    @staticmethod
+    def _ord_masc(n):
+        """1 -> « 1er », 2 -> « 2e » (pour « supplément », « réajustement »)."""
+        return "1er" if n == 1 else f"{n}e"
+
+    @property
+    def est_supplement(self):
+        """Vrai si cette commande est un supplément d'une autre."""
+        return self.commande_parent_id is not None
+
+    @property
+    def libelle_base(self):
+        """« 4e commande » ou « 1er supplément de la 4e commande » (sans tenir compte des réajustements)."""
+        if self.commande_parent_id:
+            p = self.commande_parent
+            return f"{self._ord_masc(self.numero_supplement)} supplément de la {self._ord_fem(p.numero_commande)} commande"
+        return f"{self._ord_fem(self.numero_commande)} commande"
+
+    @property
+    def libelle_base_article(self):
+        """Base avec article : « de la 4e commande » / « du 1er supplément de la 4e commande »."""
+        if self.commande_parent_id:
+            return f"du {self.libelle_base}"
+        return f"de la {self.libelle_base}"
+
+    def titre_reajustement_auto(self, numero):
+        """Titre automatique du n-ième réajustement : « 1er réajustement de la 4e commande »."""
+        return f"{self._ord_masc(numero)} réajustement {self.libelle_base_article}"
+
+    @property
+    def dernier_reajustement(self):
+        """Dernier réajustement enregistré (None si jamais réajustée). Utilise le prefetch si présent."""
+        liste = list(self.reajustements.all())
+        return max(liste, key=lambda r: r.numero) if liste else None
+
+    @property
+    def libelle_affichage(self):
+        """Libellé à afficher dans les listes : le dernier réajustement remplace la commande d'origine."""
+        dernier = self.dernier_reajustement
+        if dernier:
+            return dernier.titre_affiche
+        return self.libelle_base[0].upper() + self.libelle_base[1:]
+
     def get_titre_complet(self):
         """
         Retourne le titre complet de la commande avec la période.
         Utilisé dans les templates pour l'affichage dans les listes déroulantes.
         """
-        ordinal = self._get_ordinal(self.numero_commande)
-        periode = self.get_periode_display_complet()
-        return f"{ordinal} Commande {self.exercice} - {periode}"
+        return f"{self.libelle_affichage} {self.exercice} - {self.get_periode_display_complet()}"
 
     @property
     def carnets_total(self):
         """Alias pour nombre_carnets_total (compatibilité templates)."""
         return self.nombre_carnets_total
+
+
+class ReajustementCommande(models.Model):
+    """
+    Historique d'un réajustement de commande.
+    Un réajustement modifie les quantités (carnets) par poste d'une commande existante ;
+    les livraisons déjà faites sont conservées. On garde ici le « avant / après » de chaque poste.
+    """
+
+    commande = models.ForeignKey(
+        CommandeTickets,
+        on_delete=models.CASCADE,
+        related_name='reajustements',
+        verbose_name=_("Commande réajustée")
+    )
+
+    numero = models.PositiveIntegerField(
+        verbose_name=_("N° du réajustement"),
+        help_text=_("1 = premier réajustement, 2 = deuxième...")
+    )
+
+    titre = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=_("Titre manuel"),
+        help_text=_("Vide = titre automatique")
+    )
+
+    motif = models.TextField(
+        blank=True,
+        verbose_name=_("Motif / observations")
+    )
+
+    carnets_avant = models.PositiveIntegerField(default=0, verbose_name=_("Carnets avant"))
+    carnets_apres = models.PositiveIntegerField(default=0, verbose_name=_("Carnets après"))
+
+    lignes = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name=_("Détail par poste (avant/après)")
+    )
+
+    cree_par = models.ForeignKey(
+        'accounts.UtilisateurSUPPER',
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='reajustements_commandes',
+        verbose_name=_("Réajusté par")
+    )
+
+    date_creation = models.DateTimeField(auto_now_add=True, verbose_name=_("Date"))
+
+    class Meta:
+        verbose_name = _("Réajustement de commande")
+        verbose_name_plural = _("Réajustements de commandes")
+        ordering = ['commande', 'numero']
+        unique_together = [('commande', 'numero')]
+
+    def __str__(self):
+        return self.titre_affiche
+
+    @property
+    def titre_affiche(self):
+        """Titre manuel s'il existe, sinon titre automatique."""
+        return self.titre or self.commande.titre_reajustement_auto(self.numero)
+
+    @property
+    def ecart_carnets(self):
+        """Variation de carnets apportée par ce réajustement (positive ou négative)."""
+        return self.carnets_apres - self.carnets_avant
 
 
 class DetailCommandePoste(models.Model):

@@ -1,0 +1,31 @@
+{# templates/inventaire/commandes/affecter_supplement.html #}
+{# Affecter une commande existante comme supplément d'une autre (dans les deux sens) #}
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div style="max-width:760px;margin:0 auto;padding:16px">
+  {% if sens == 'enfant' %}
+  <h1 style="font-size:1.4rem">{% trans "Faire de cette commande un supplément" %}</h1>
+  <p>{% blocktrans with c=courante.libelle_affichage e=courante.exercice n=courante.nombre_carnets_total %}« {{ c }} » ({{ e }}, {{ n }} carnets) deviendra un supplément de la commande principale que vous choisissez.{% endblocktrans %}</p>
+  {% else %}
+  <h1 style="font-size:1.4rem">{% trans "Rattacher une commande existante comme supplément" %}</h1>
+  <p>{% blocktrans with c=courante.libelle_affichage e=courante.exercice %}Choisissez la commande de l'exercice {{ e }} qui deviendra un supplément de « {{ c }} ».{% endblocktrans %}</p>
+  {% endif %}
+  <div class="alert alert-info">{% trans "Les quantités et les livraisons de la commande rattachée sont conservées. Elle prendra le numéro de la commande principale (« 1er supplément de la 4e commande ») et son propre taux de livraison." %}</div>
+  {% if candidats %}
+  <form method="post">{% csrf_token %}
+    <label class="form-label fw-bold">{% if sens == 'enfant' %}{% trans "Commande principale" %}{% else %}{% trans "Commande à rattacher" %}{% endif %}</label>
+    <select name="autre" class="form-select mb-3" required>
+      <option value="">{% trans "--- Sélectionnez ---" %}</option>
+      {% for c in candidats %}<option value="{{ c.id }}">{{ c.libelle_affichage }} — {{ c.get_periode_display_complet }} ({{ c.nombre_carnets_total }} {% trans "carnets" %}, {{ c.get_statut_display }})</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit"><i class="fas fa-link"></i> {% trans "Confirmer" %}</button>
+    <a class="btn btn-outline-secondary" href="{% url 'inventaire:detail_commande' courante.id %}">{% trans "Annuler" %}</a>
+  </form>
+  {% else %}
+  <div class="alert alert-warning">{% trans "Aucune commande éligible pour cet exercice." %}</div>
+  <a class="btn btn-outline-secondary" href="{% url 'inventaire:detail_commande' courante.id %}">{% trans "Retour" %}</a>
+  {% endif %}
+</div>
+{% endblock %}

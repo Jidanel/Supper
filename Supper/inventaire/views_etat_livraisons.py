@@ -32,7 +32,7 @@ def _taux(livres, commandes):
 
 def construire_etat(exercice, region_id=None, poste_id=None, inclure_annulees=False):
     """Retourne {'postes': [...], 'total': {...}}. Chaque poste : lignes (une par commande) + totaux de l'exercice."""
-    details = DetailCommandePoste.objects.filter(commande__exercice=exercice).select_related('commande', 'poste', 'poste__region')
+    details = DetailCommandePoste.objects.filter(commande__exercice=exercice).select_related('commande', 'commande__commande_parent', 'poste', 'poste__region').prefetch_related('commande__reajustements')
     if not inclure_annulees:
         details = details.exclude(commande__statut__in=('annulee', 'brouillon'))   # commandes non effectives ignorées
     if region_id:
@@ -40,10 +40,10 @@ def construire_etat(exercice, region_id=None, poste_id=None, inclure_annulees=Fa
     if poste_id:
         details = details.filter(poste_id=poste_id)
     groupes = OrderedDict()
-    for d in details.order_by('poste__region__nom', 'poste__nom', 'commande__numero_commande'):
+    for d in details.order_by('poste__region__nom', 'poste__nom', 'commande__numero_commande', 'commande__numero_supplement'):
         g = groupes.setdefault(d.poste_id, {'poste': d.poste, 'region': getattr(d.poste.region, 'nom', '') or '', 'lignes': []})
         cmd, c, l = d.commande, d.nombre_carnets or 0, d.carnets_livres or 0
-        g['lignes'].append({'commande': cmd, 'libelle': _ordinal(cmd.numero_commande), 'periode': cmd.get_periode_display_complet(),
+        g['lignes'].append({'commande': cmd, 'libelle': cmd.libelle_affichage, 'periode': cmd.get_periode_display_complet(),
                             'statut': cmd.get_statut_display(), 'commandes': c, 'livres': l, 'reste': max(0, c - l), 'taux': _taux(l, c)})
     postes = []
     for g in groupes.values():
@@ -88,7 +88,7 @@ def _export_xlsx(etat, exercice):
     gris = PatternFill('solid', fgColor='E8EEF4')
     for p in etat['postes']:
         for l in p['lignes']:
-            ws.append([p['region'], p['poste'].nom, f"{l['libelle']} (N°{l['commande'].numero_commande})", l['periode'], l['statut'], l['commandes'], l['livres'], l['reste'], l['taux']])
+            ws.append([p['region'], p['poste'].nom, l['libelle'], l['periode'], l['statut'], l['commandes'], l['livres'], l['reste'], l['taux']])
         ws.append([p['region'], p['poste'].nom, f"TOTAL EXERCICE {exercice}", '', '', p['total_commandes'], p['total_livres'], p['total_reste'], p['total_taux']])
         for c in ws[ws.max_row]:
             c.font = Font(bold=True); c.fill = gris

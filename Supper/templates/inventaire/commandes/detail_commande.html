@@ -384,7 +384,8 @@
     <div class="page-header">
         <div class="header-content">
             <div class="header-info">
-                <h1><i class="fas fa-file-invoice"></i> {{ commande.titre }}</h1>
+                <h1><i class="fas fa-file-invoice"></i> {{ commande.libelle_affichage }} — {{ commande.exercice }}</h1>
+                {% if commande.est_supplement %}<div style="opacity:.9;margin-top:4px">↳ <a href="{% url 'inventaire:detail_commande' commande.commande_parent.id %}" style="color:#fff;text-decoration:underline">{{ commande.commande_parent.libelle_affichage }}</a> <small>({{ commande.libelle_base }})</small></div>{% elif commande.nombre_reajustements %}<div style="opacity:.9;margin-top:4px">{{ commande.libelle_base|capfirst }} · {{ commande.nombre_reajustements }} réajustement{{ commande.nombre_reajustements|pluralize }}</div>{% endif %}
                 <div class="header-meta">
                     <span class="meta-item">
                         <i class="fas fa-calendar"></i> Exercice {{ commande.exercice }}
@@ -410,6 +411,25 @@
                 <a href="{% url 'inventaire:modifier_commande' commande.id %}" class="btn btn-warning">
                     <i class="fas fa-edit"></i> Modifier
                 </a>
+                <a href="{% url 'inventaire:reajuster_commande' commande.id %}" class="btn btn-light" title="Recharger les quantités et les réajuster">
+                    <i class="fas fa-sliders-h"></i> Réajuster
+                </a>
+                {% if not commande.est_supplement %}
+                <a href="{% url 'inventaire:creer_supplement' commande.id %}" class="btn btn-light">
+                    <i class="fas fa-plus-circle"></i> Supplément
+                </a>
+                <a href="{% url 'inventaire:rattacher_supplement' commande.id %}" class="btn btn-light" title="Rattacher une commande existante comme supplément">
+                    <i class="fas fa-link"></i> Rattacher
+                </a>
+                <a href="{% url 'inventaire:affecter_comme_supplement' commande.id %}" class="btn btn-light" title="Faire de cette commande le supplément d'une autre">
+                    <i class="fas fa-level-down-alt"></i> Devenir supplément
+                </a>
+                {% elif commande.numero_origine %}
+                <form method="post" action="{% url 'inventaire:detacher_supplement' commande.id %}" style="display:inline" onsubmit="return confirm('Détacher ce supplément ? Il redeviendra une commande à part entière.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-light"><i class="fas fa-unlink"></i> Détacher</button>
+                </form>
+                {% endif %}
                 {% endif %}
                 <button onclick="window.print()" class="btn btn-light">
                     <i class="fas fa-print"></i> Imprimer
@@ -452,6 +472,39 @@
             <div class="progress-bar-fill" style="width: {{ commande.get_taux_livraison }}%"></div>
         </div>
     </div>
+
+    {% if supplements %}
+    <div class="table-card" style="margin-bottom:20px">
+        <div class="table-header"><h2><i class="fas fa-layer-group"></i> Suppléments de cette commande</h2></div>
+        <div class="table-responsive"><table class="table-detail">
+            <thead><tr><th>Supplément</th><th>Postes</th><th>Carnets</th><th>Livraison</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+            {% for sp in supplements %}
+            <tr><td><strong>{{ sp.libelle_affichage }}</strong></td><td>{{ sp.nombre_postes }}</td><td>{{ sp.nombre_carnets_total|format_milliers }}</td>
+                <td>{{ sp.get_taux_livraison }}%</td><td>{{ sp.get_statut_display }}</td>
+                <td><a class="btn btn-sm btn-primary" href="{% url 'inventaire:detail_commande' sp.id %}"><i class="fas fa-eye"></i></a></td></tr>
+            {% endfor %}
+            </tbody></table></div>
+        <p style="padding:8px 16px;color:var(--text-muted);font-size:.85rem">Chaque supplément a son propre taux de livraison ; la somme est faite dans la commande annuelle.</p>
+    </div>
+    {% endif %}
+
+    {% if reajustements %}
+    <div class="table-card" style="margin-bottom:20px">
+        <div class="table-header"><h2><i class="fas fa-history"></i> Historique des réajustements</h2></div>
+        <div class="table-responsive"><table class="table-detail">
+            <thead><tr><th>Réajustement</th><th>Date</th><th>Par</th><th>Carnets avant</th><th>Carnets après</th><th>Écart</th><th>Postes modifiés</th></tr></thead>
+            <tbody>
+            {% for r in reajustements %}
+            <tr><td><strong>{{ r.titre_affiche }}</strong>{% if r.motif %}<br><small class="text-muted">{{ r.motif }}</small>{% endif %}</td>
+                <td>{{ r.date_creation|date:"d/m/Y H:i" }}</td><td>{{ r.cree_par.nom_complet|default:r.cree_par.username }}</td>
+                <td>{{ r.carnets_avant|format_milliers }}</td><td>{{ r.carnets_apres|format_milliers }}</td>
+                <td style="color:{% if r.ecart_carnets >= 0 %}#0a7a2f{% else %}#c62828{% endif %};font-weight:700">{% if r.ecart_carnets > 0 %}+{% endif %}{{ r.ecart_carnets }}</td>
+                <td><small>{% for l in r.lignes %}{{ l.poste }} : {{ l.avant }} → {{ l.apres }}{% if not forloop.last %} · {% endif %}{% endfor %}</small></td></tr>
+            {% endfor %}
+            </tbody></table></div>
+    </div>
+    {% endif %}
 
     <!-- Tableau détaillé -->
     <div class="table-card">

@@ -535,7 +535,7 @@
                         <option value="">--- Sélectionnez une commande ---</option>
                         {% for cmd in commandes %}
                         <option value="{{ cmd.id }}" {% if commande_selectionnee and cmd.id == commande_selectionnee.id %}selected{% endif %}>
-                            {{ cmd.numero_commande }}{% if cmd.numero_commande == 1 %}ère{% else %}ème{% endif %} Commande {{ cmd.exercice }} - {{ cmd.get_periode_display_complet }} ({{ cmd.get_statut_display }})
+                            {{ cmd.get_titre_complet }} ({{ cmd.get_statut_display }})
                         </option>
                         {% empty %}
                         <option value="" disabled>-- Aucune commande disponible --</option>
@@ -554,7 +554,7 @@
                 <div class="commande-info">
                     <h4>
                         <i class="fas fa-info-circle"></i> 
-                        {{ commande_selectionnee.numero_commande }}{% if commande_selectionnee.numero_commande == 1 %}ère{% else %}ème{% endif %} Commande {{ commande_selectionnee.exercice }}
+                        {{ commande_selectionnee.libelle_affichage }} {{ commande_selectionnee.exercice }}
                     </h4>
                     <div class="commande-info-grid">
                         <div class="commande-info-item">

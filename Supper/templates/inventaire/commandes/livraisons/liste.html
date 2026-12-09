@@ -435,7 +435,7 @@
                         <td>{{ item.livraison.date_livraison|date:"d/m/Y" }}</td>
                         <td>
                             <div class="commande-info">
-                                <span class="commande-numero">N°{{ item.livraison.commande.numero_commande }} / {{ item.livraison.commande.exercice }}</span>
+                                <span class="commande-numero">{{ item.livraison.commande.libelle_affichage }} / {{ item.livraison.commande.exercice }}</span>
                             </div>
                         </td>
                         <td>

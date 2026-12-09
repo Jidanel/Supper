@@ -422,6 +422,13 @@
         color: #333;
     }
 
+    .btn-adjust { background: #6f42c1; color: #fff; }
+    .btn-adjust:hover { background: #59359a; }
+    .btn-supp { background: #198754; color: #fff; }
+    .btn-supp:hover { background: #146c43; }
+    .ligne-supplement td { background: #f6fafc; }
+    .ligne-supplement td:first-child { padding-left: 28px; }
+    .supp-fleche { color: #0c5460; font-weight: 700; margin-right: 4px; }
     .btn-delete {
         background: #dc3545;
         color: white;
@@ -794,7 +801,7 @@
             <table class="commande-table">
                 <thead>
                     <tr>
-                        <th>{% trans "N°" %}</th>
+                        <th>{% trans "Commande" %}</th>
                         <th>{% trans "Exercice" %}</th>
                         <th>{% trans "Période" %}</th>
                         <th class="text-center">{% trans "Postes" %}</th>
@@ -808,9 +815,11 @@
                 </thead>
                 <tbody>
                     {% for commande in commandes %}
-                    <tr>
+                    <tr {% if commande.est_supplement %}class="ligne-supplement"{% endif %}>
                         <td>
-                            <strong>{{ commande.numero_commande }}</strong>
+                            {% if commande.est_supplement %}<span class="supp-fleche">↳</span>{% endif %}
+                            <strong>{{ commande.libelle_affichage }}</strong>
+                            {% if commande.nombre_reajustements %}<br><small class="text-muted">{{ commande.libelle_base }}</small>{% endif %}
                         </td>
                         <td>{{ commande.exercice }}</td>
                         <td>{{ commande.get_periode_display_complet }}</td>
@@ -850,6 +859,18 @@
                                    title="{% trans 'Modifier' %}">
                                     <i class="fas fa-edit"></i>
                                 </a>
+                                <a href="{% url 'inventaire:reajuster_commande' commande.id %}" 
+                                   class="btn-action btn-adjust" 
+                                   title="{% trans 'Réajuster' %}">
+                                    <i class="fas fa-sliders-h"></i>
+                                </a>
+                                {% if not commande.est_supplement %}
+                                <a href="{% url 'inventaire:creer_supplement' commande.id %}" 
+                                   class="btn-action btn-supp" 
+                                   title="{% trans 'Ajouter un supplément' %}">
+                                    <i class="fas fa-plus-circle"></i>
+                                </a>
+                                {% endif %}
                                 <form method="post" 
                                       action="{% url 'inventaire:supprimer_commande' commande.id %}" 
                                       style="display: inline;"

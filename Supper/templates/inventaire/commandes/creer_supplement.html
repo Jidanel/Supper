@@ -1,0 +1,84 @@
+{# templates/inventaire/commandes/creer_supplement.html #}
+{# Création d'un supplément (sous-commande) rattaché à une commande principale #}
+{% extends "admin/base_site.html" %}
+{% load i18n inventaire_extras %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .sp { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .sp-panel { background:#fff; border:1px solid #dee2e6; border-radius:10px; padding:14px; margin-bottom:14px; }
+  .sp table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .sp th { background:#f1f5f9; padding:8px 10px; text-align:left; font-size:.78rem; text-transform:uppercase; color:#475569; }
+  .sp td { padding:6px 10px; border-top:1px solid #eef1f4; vertical-align:middle; }
+  .sp .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sp input[type=number] { width:110px; padding:6px 8px; border:1px solid #ced4da; border-radius:6px; text-align:right; }
+  .sp .region td { background:#e8f0fb; font-weight:700; }
+  .sp .err { background:#fdecea; border:1px solid #f5c6cb; color:#842029; border-radius:8px; padding:10px 14px; margin-bottom:12px; }
+  .sp .bar-total { position:sticky; bottom:0; background:#1f3a5f; color:#fff; padding:10px 16px; border-radius:10px; display:flex; gap:18px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .sp .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  @media (max-width:767px) { .sp { padding:8px; } .sp input, .sp textarea { font-size:16px; min-height:44px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="sp">
+  <h1 style="font-size:1.4rem">{% trans "Ajouter un supplément" %} : {{ libelle_supp }} — {{ parent.exercice }}</h1>
+  <p class="text-muted">{% trans "Le supplément est une sous-commande : il a ses propres quantités, ses propres livraisons et son propre taux. La somme avec la commande principale se fait dans la commande annuelle." %}
+    {% blocktrans with n=total_principale %}Commande principale actuelle : {{ n }} carnets.{% endblocktrans %}</p>
+  {% if erreurs %}<div class="err">{% for e in erreurs %}<div>• {{ e }}</div>{% endfor %}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <div class="sp-panel">
+      <label class="form-label fw-bold">{% trans "Observations (facultatif)" %}</label>
+      <textarea name="description" rows="2" class="form-control">{{ request.POST.description }}</textarea>
+      <div class="d-flex gap-2 flex-wrap align-items-end mt-3">
+        <div><label class="form-label fw-bold mb-1">{% trans "Pré-remplir en % de la commande principale" %}</label>
+          <input type="number" id="sp-pct" min="1" max="1000" value="50" style="width:100px" class="form-control"></div>
+        <button type="button" class="btn btn-outline-primary" id="sp-appliquer">{% trans "Appliquer aux postes de la commande" %}</button>
+        <button type="button" class="btn btn-outline-secondary" id="sp-vider">{% trans "Tout vider" %}</button>
+        <input type="search" id="sp-filtre" class="form-control" placeholder="{% trans 'Filtrer un poste...' %}" style="max-width:220px">
+      </div>
+    </div>
+    <div class="sp-panel"><div class="scroll"><table>
+      <thead><tr><th>{% trans "Poste" %}</th><th class="num">{% trans "Dans la commande principale" %}</th><th class="num">{% trans "Carnets du supplément" %}</th></tr></thead>
+      <tbody>
+      {% regroup lignes by region as groupes %}
+      {% for g in groupes %}
+        <tr class="region"><td colspan="3">{{ g.grouper }}</td></tr>
+        {% for l in g.list %}
+        <tr data-nom="{{ l.poste.nom|lower }}"><td>{{ l.poste.nom }}</td><td class="num">{{ l.principale|default:"—" }}</td>
+          <td class="num"><input type="number" name="carnets_{{ l.poste.id }}" value="{{ l.saisie }}" min="0" step="1" data-princ="{{ l.principale }}" class="sp-in"></td></tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+    <div class="bar-total">
+      <div>{% trans "Postes" %} : <b id="sp-nb">0</b> &nbsp; {% trans "Carnets du supplément" %} : <b id="sp-tot">0</b></div>
+      <div><a href="{% url 'inventaire:detail_commande' parent.id %}" class="btn btn-outline-light">{% trans "Annuler" %}</a>
+        <button type="submit" class="btn btn-success fw-bold"><i class="fas fa-save"></i> {% trans "Créer le supplément" %}</button></div>
+    </div>
+  </form>
+</div>
+<script>
+// Totaux, pré-remplissage en % et filtre de postes
+(function () {
+  var ins = document.querySelectorAll('.sp-in');
+  function maj() {
+    var n = 0, t = 0;
+    ins.forEach(function (i) { var v = parseInt(i.value, 10) || 0; if (v > 0) { n++; t += v; } });
+    document.getElementById('sp-nb').textContent = n; document.getElementById('sp-tot').textContent = t;
+  }
+  ins.forEach(function (i) { i.addEventListener('input', maj); });
+  document.getElementById('sp-appliquer').onclick = function () {
+    var pct = parseFloat(document.getElementById('sp-pct').value) || 0;   // pourcentage saisi
+    ins.forEach(function (i) { var p = parseInt(i.dataset.princ, 10) || 0; if (p > 0) i.value = Math.round(p * pct / 100); });
+    maj();
+  };
+  document.getElementById('sp-vider').onclick = function () { ins.forEach(function (i) { i.value = ''; }); maj(); };
+  document.getElementById('sp-filtre').addEventListener('input', function () {
+    var q = this.value.toLowerCase();
+    document.querySelectorAll('tr[data-nom]').forEach(function (tr) { tr.style.display = tr.dataset.nom.indexOf(q) >= 0 ? '' : 'none'; });
+  });
+  maj();
+})();
+</script>
+{% endblock %}

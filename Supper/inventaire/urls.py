@@ -34,6 +34,7 @@ from . import views_historique_quittance
 from . import views_declaration_historiques  # Nouveau module : Déclaration des historiques
 from . import views_commandes
 from . import views_etat_livraisons
+from . import views_reajustements  # Réajustements et suppléments de commandes
 from . import views_export_series  # Export des séries livrées par commande/poste
 from . import views_stats_prolifiques
 from . import views_transporteurs
@@ -569,6 +570,11 @@ event_sourcing_patterns = [
     path('commandes/<int:commande_id>/', views_commandes.detail_commande, name='detail_commande'),
     path('commandes/<int:commande_id>/modifier/', views_commandes.modifier_commande, name='modifier_commande'),
     path('commandes/<int:commande_id>/supprimer/', views_commandes.supprimer_commande, name='supprimer_commande'),
+    path('commandes/<int:commande_id>/reajuster/', views_reajustements.reajuster_commande, name='reajuster_commande'),
+    path('commandes/<int:commande_id>/supplement/', views_reajustements.creer_supplement, name='creer_supplement'),
+    path('commandes/<int:commande_id>/affecter-supplement/', views_reajustements.affecter_supplement, {'sens': 'enfant'}, name='affecter_comme_supplement'),
+    path('commandes/<int:commande_id>/rattacher-supplement/', views_reajustements.affecter_supplement, {'sens': 'parent'}, name='rattacher_supplement'),
+    path('commandes/<int:commande_id>/detacher-supplement/', views_reajustements.detacher_supplement, name='detacher_supplement'),
 
     # === LIVRAISONS ===
     path('livraisons/', views_commandes.liste_livraisons, name='liste_livraisons'),
