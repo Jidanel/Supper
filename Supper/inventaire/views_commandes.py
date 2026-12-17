@@ -709,6 +709,17 @@ def simulateur_commandes_etape2(request):
         messages.error(request, "Vous n'avez pas la permission d'accéder au simulateur de commandes.")
         return redirect('common:dashboard')
 
+    # Filet de sécurité : si la session a perdu les paramètres (délai, coupure...), on les restaure
+    # depuis l'état signé embarqué dans le formulaire d'étape 2 (valable 24 h, impossible à falsifier)
+    if request.method == 'POST' and not request.session.get('commande_postes_ids'):
+        try:
+            from django.core import signing                                  # signature cryptographique
+            etat = signing.loads(request.POST.get('etat_commande', ''), salt='supper-commande-etape2', max_age=86400)
+            for cle, valeur in etat.items():                                 # on remet les paramètres en session
+                request.session[cle] = valeur
+        except Exception:                                                    # état absent/invalide/trop ancien
+            pass
+
     # Récupérer les données de session
     postes_ids = request.session.get('commande_postes_ids', [])
     numero_commande = request.session.get('commande_numero')
@@ -953,6 +964,12 @@ def simulateur_commandes_etape2(request):
         'numero_commande': numero_commande,
         'est_supplement': parent is not None,                                # affichage « supplément »
         'parent': parent,
+        'etat_commande': __import__('django.core.signing', fromlist=['dumps']).dumps(
+            {k: request.session.get(k) for k in (
+                'commande_postes_ids', 'commande_numero', 'commande_exercice', 'commande_type_periode',
+                'commande_mois', 'commande_trimestre', 'commande_semestre', 'commande_description',
+                'commande_parent_id')},
+            salt='supper-commande-etape2'),                                  # état signé pour restaurer la session
     }
 
     return render(request, 'inventaire/commandes/etape2_validation.html', context)

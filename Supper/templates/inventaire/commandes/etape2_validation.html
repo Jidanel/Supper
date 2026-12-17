@@ -372,6 +372,7 @@
         <form method="post" id="etape2Form">
             {% csrf_token %}
             <input type="hidden" name="postes_ids" value="{{ postes_ids }}">
+            <input type="hidden" name="etat_commande" value="{{ etat_commande }}">
 
             <!-- Tableau des postes -->
             <div class="table-container">
