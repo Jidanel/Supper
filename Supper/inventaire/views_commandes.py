@@ -38,7 +38,8 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponseForbidden
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Sum, Avg, Q, F, Count
+from django.db.models import Sum, Avg, Q, F, Count, Max
+from datetime import timedelta
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
@@ -130,6 +131,43 @@ def peut_gerer_livraisons(user):
 # ===================================================================
 # FONCTION MODIFIÉE: calculer_montant_periode avec FORECASTING
 # ===================================================================
+
+def classer_postes_par_rendement(postes):
+    """
+    Classe les postes par RENDEMENT décroissant (sans tenir compte des régions)
+    = total des recettes déclarées sur les 12 derniers mois.
+    Ajoute à chaque poste : .rendement (Decimal), .rendement_txt (« 45,2 M ») et .rang (1 = meilleur rendement).
+    Retourne la liste triée.
+    """
+    from django.db.models import Sum                                         # agrégat des recettes
+    from inventaire.models import RecetteJournaliere                         # recettes déclarées par jour
+    postes = list(postes)                                                    # liste modifiable
+    depuis = timezone.localdate() - timedelta(days=365)                      # fenêtre glissante de 12 mois
+    totaux = dict(
+        RecetteJournaliere.objects.filter(poste_id__in=[p.id for p in postes], date__gte=depuis)
+        .values_list('poste_id').annotate(t=Sum('montant_declare'))          # somme par poste
+    )
+    for p in postes:
+        p.rendement = totaux.get(p.id) or Decimal('0')                       # 0 si aucune recette
+        p.rendement_txt = f"{p.rendement / Decimal('1000000'):.1f} M".replace('.', ',') if p.rendement else "—"
+    postes.sort(key=lambda p: (-p.rendement, p.nom))                         # rendement décroissant puis nom
+    for rang, p in enumerate(postes, start=1):
+        p.rang = rang                                                        # rang général
+    return postes
+
+
+def _postes_rendement():
+    """Postes de péage actifs, classés par rendement décroissant (liste plate, sans régions)."""
+    return classer_postes_par_rendement(
+        Poste.objects.filter(is_active=True, type='peage').select_related('region'))
+
+
+def _commandes_parentes_possibles():
+    """Commandes principales (non annulées) auxquelles on peut rattacher un supplément."""
+    return list(CommandeTickets.objects.filter(commande_parent__isnull=True)
+                .exclude(statut='annulee').prefetch_related('reajustements')
+                .order_by('-exercice', '-numero_commande'))
+
 
 def calculer_montant_periode(poste, exercice, type_periode, mois=None, trimestre=None, semestre=None):
     """
@@ -567,23 +605,14 @@ def simulateur_commandes_etape1(request):
     # Initialiser le formulaire
     form = ParametresCommandeForm()
 
-    # Récupérer les postes groupés par région pour l'affichage
-    postes_par_region = {}
-    postes = Poste.objects.filter(
-        is_active=True,
-        type='peage'
-    ).select_related('region').order_by('region__nom', 'nom')
-
-    for poste in postes:
-        region_nom = poste.region.nom if poste.region else "Sans région"
-        if region_nom not in postes_par_region:
-            postes_par_region[region_nom] = []
-        postes_par_region[region_nom].append(poste)
+    # Postes classés par rendement décroissant (sans régions)
+    postes_classes = _postes_rendement()
 
     context = {
         'form': form,
-        'postes_par_region': postes_par_region,
-        'total_postes': postes.count(),
+        'postes_classes': postes_classes,
+        'total_postes': len(postes_classes),
+        'commandes_parentes': _commandes_parentes_possibles(),
         'title': 'Simulateur de Commandes - Étape 1: Paramètres',
         'etape': 1,
         'etapes_total': 2,
@@ -617,6 +646,7 @@ def simulateur_commandes_etape1_submit(request):
         trimestre = form.cleaned_data.get('trimestre')
         semestre = form.cleaned_data.get('semestre')
         description = form.cleaned_data.get('description', '')
+        parent = form.cleaned_data.get('commande_parent')                    # None = commande principale
 
         # Stocker les IDs des postes en session
         request.session['commande_postes_ids'] = [p.id for p in postes]
@@ -627,6 +657,7 @@ def simulateur_commandes_etape1_submit(request):
         request.session['commande_trimestre'] = trimestre
         request.session['commande_semestre'] = semestre
         request.session['commande_description'] = description
+        request.session['commande_parent_id'] = parent.id if parent else None   # supplément d'une commande ?
 
         # Log de l'action
         log_user_action(
@@ -645,22 +676,15 @@ def simulateur_commandes_etape1_submit(request):
         return redirect('inventaire:simulateur_commandes_etape2')
 
     # Formulaire invalide, réafficher avec erreurs
-    postes_par_region = {}
-    postes = Poste.objects.filter(
-        is_active=True,
-        type='peage'
-    ).select_related('region').order_by('region__nom', 'nom')
-
-    for poste in postes:
-        region_nom = poste.region.nom if poste.region else "Sans région"
-        if region_nom not in postes_par_region:
-            postes_par_region[region_nom] = []
-        postes_par_region[region_nom].append(poste)
+    postes_classes = _postes_rendement()
 
     context = {
         'form': form,
-        'postes_par_region': postes_par_region,
-        'total_postes': postes.count(),
+        'postes_classes': postes_classes,
+        'total_postes': len(postes_classes),
+        'commandes_parentes': _commandes_parentes_possibles(),
+        'type_commande_init': request.POST.get('type_commande', 'principale'),
+        'parent_init': request.POST.get('commande_parent', ''),
         'title': 'Simulateur de Commandes - Étape 1: Paramètres',
         'etape': 1,
         'etapes_total': 2,
@@ -694,14 +718,22 @@ def simulateur_commandes_etape2(request):
     trimestre = request.session.get('commande_trimestre')
     semestre = request.session.get('commande_semestre')
     description = request.session.get('commande_description', '')
+    parent_id = request.session.get('commande_parent_id')                   # commande principale si supplément
 
     if not postes_ids or not numero_commande or not exercice:
         messages.warning(request, "Session expirée. Veuillez recommencer.")
         return redirect('inventaire:simulateur_commandes_etape1')
 
+    parent = None                                                            # commande principale du supplément
+    if parent_id:
+        parent = CommandeTickets.objects.filter(id=parent_id, commande_parent__isnull=True).first()
+        if not parent:
+            messages.warning(request, "La commande principale du supplément est introuvable. Veuillez recommencer.")
+            return redirect('inventaire:simulateur_commandes_etape1')
+
     postes = Poste.objects.filter(id__in=postes_ids).select_related('region').order_by('region__nom', 'nom')
 
-    commande_existante = CommandeTickets.objects.filter(
+    commande_existante = None if parent else CommandeTickets.objects.filter(
         numero_commande=numero_commande,
         exercice=exercice,
         commande_parent__isnull=True          # un supplément n'est pas « la » commande n°X
@@ -765,7 +797,18 @@ def simulateur_commandes_etape2(request):
 
             try:
                 with transaction.atomic():
-                    if commande_existante:
+                    if parent:                                                   # --- création d'un supplément ---
+                        numero_supp = (parent.supplements.aggregate(m=Max('numero_supplement'))['m'] or 0) + 1
+                        statut_supp = 'brouillon' if parent.statut == 'brouillon' else 'validee'
+                        commande = CommandeTickets(
+                            numero_commande=parent.numero_commande, exercice=parent.exercice,
+                            type_periode=parent.type_periode, mois=parent.mois, trimestre=parent.trimestre,
+                            semestre=parent.semestre, description=description, statut=statut_supp,
+                            commande_parent=parent, numero_supplement=numero_supp, cree_par=user)
+                        commande.titre = f"{commande.libelle_base[0].upper() + commande.libelle_base[1:]} — année {parent.exercice}"
+                        commande.save()
+                        action_type = "création (supplément)"
+                    elif commande_existante:
                         commande = commande_existante
                         action_type = "mise à jour"
                     else:
@@ -800,6 +843,8 @@ def simulateur_commandes_etape2(request):
                         else:
                             nombre_carnets_final = detail_data['nombre_carnets']
 
+                        if parent and nombre_carnets_final <= 0:             # supplément : poste à 0 carnet ignoré
+                            continue
                         nombre_tickets_final = nombre_carnets_final * 100
                         montant_final = Decimal(nombre_carnets_final * 50000)
 
@@ -834,24 +879,27 @@ def simulateur_commandes_etape2(request):
 
                         details_crees += 1
 
+                    if parent and details_crees == 0:                        # supplément vide : on annule tout
+                        raise ValueError("Le supplément doit contenir au moins un poste avec un nombre de carnets supérieur à 0.")
+
                     commande.recalculer_totaux()
 
                     # Nettoyer la session
                     for key in ['commande_postes_ids', 'commande_numero', 'commande_exercice',
                                'commande_type_periode', 'commande_mois', 'commande_trimestre',
-                               'commande_semestre', 'commande_description']:
+                               'commande_semestre', 'commande_description', 'commande_parent_id']:
                         request.session.pop(key, None)
 
                     log_user_action(
                         user,
                         f"Commande tickets {action_type}",
-                        f"Commande n°{numero_commande} ({exercice}) - {details_crees} poste(s) - Montant: {commande.montant_total} FCFA",
+                        f"{commande.libelle_base} ({exercice}) - {details_crees} poste(s) - Montant: {commande.montant_total} FCFA",
                         request
                     )
 
                     messages.success(
                         request,
-                        f"✅ Commande n°{numero_commande} enregistrée avec succès ! "
+                        f"✅ {commande.libelle_affichage} enregistré(e) avec succès ! "
                         f"{details_crees} poste(s) ajouté(s)"
                         f"{f', {details_ecrases} écrasé(s)' if details_ecrases else ''}"
                         f"{f', {carnets_modifies} quantité(s) ajustée(s)' if carnets_modifies else ''}"
@@ -867,6 +915,10 @@ def simulateur_commandes_etape2(request):
 
     ordinal = CommandeTickets._get_ordinal(numero_commande)
     titre_commande = f"{ordinal} Commande des tickets de l'année {exercice}"
+    if parent:                                                               # libellé du supplément à créer
+        n_supp = (parent.supplements.aggregate(m=Max('numero_supplement'))['m'] or 0) + 1
+        titre_commande = (f"{CommandeTickets._ord_masc(n_supp)} supplément de la "
+                          f"{CommandeTickets._ord_fem(parent.numero_commande)} commande — année {exercice}")
 
     periode_desc = ""
     if type_periode == 'mensuelle' and mois:
@@ -898,6 +950,8 @@ def simulateur_commandes_etape2(request):
         'etapes_total': 2,
         'exercice': exercice,
         'numero_commande': numero_commande,
+        'est_supplement': parent is not None,                                # affichage « supplément »
+        'parent': parent,
     }
 
     return render(request, 'inventaire/commandes/etape2_validation.html', context)

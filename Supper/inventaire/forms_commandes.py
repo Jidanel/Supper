@@ -44,6 +44,24 @@ class ParametresCommandeForm(forms.Form):
         required=True
     )
     
+    # Type de commande : principale (par défaut) ou supplément d'une commande existante
+    type_commande = forms.ChoiceField(
+        choices=[('principale', _("Commande principale")), ('supplement', _("Supplément d'une commande existante"))],
+        initial='principale',
+        required=False,
+        widget=forms.RadioSelect(),
+        label=_("Type de commande")
+    )
+
+    # Commande principale à laquelle se rattache le supplément (obligatoire si type = supplément)
+    commande_parent = forms.ModelChoiceField(
+        queryset=CommandeTickets.objects.filter(commande_parent__isnull=True).exclude(statut='annulee'),
+        required=False,
+        empty_label=_("--- Sélectionnez la commande principale ---"),
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_commande_parent'}),
+        label=_("Commande principale")
+    )
+
     # Numéro de commande
     numero_commande = forms.ChoiceField(
         choices=[(i, f"{i}{'ère' if i == 1 else 'ème'} Commande") for i in range(1, 11)],
@@ -129,6 +147,24 @@ class ParametresCommandeForm(forms.Form):
     
     def clean(self):
         cleaned_data = super().clean()
+
+        # --- Supplément : tout (n°, exercice, période) est hérité de la commande principale ---
+        if cleaned_data.get('type_commande') == 'supplement':
+            parent = cleaned_data.get('commande_parent')
+            if not parent:
+                self.add_error('commande_parent', _("Sélectionnez la commande principale de ce supplément"))
+                return cleaned_data
+            for champ in ('numero_commande', 'exercice', 'type_periode', 'mois', 'trimestre', 'semestre'):
+                self._errors.pop(champ, None)                                # erreurs de champs masqués ignorées
+            cleaned_data['numero_commande'] = parent.numero_commande
+            cleaned_data['exercice'] = parent.exercice
+            cleaned_data['type_periode'] = parent.type_periode
+            cleaned_data['mois'] = parent.mois
+            cleaned_data['trimestre'] = parent.trimestre
+            cleaned_data['semestre'] = parent.semestre
+            return cleaned_data
+        cleaned_data['commande_parent'] = None                               # commande principale : pas de parent
+
         type_periode = cleaned_data.get('type_periode')
         mois = cleaned_data.get('mois')
         trimestre = cleaned_data.get('trimestre')

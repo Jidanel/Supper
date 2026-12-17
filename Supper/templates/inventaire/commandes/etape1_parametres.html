@@ -30,6 +30,11 @@
 
     /* Sections formulaire */
     .form-section { background: white; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
+    .type-cmd-choix { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .type-cmd-opt { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border: 1px solid #d1d5db; border-radius: 8px; cursor: pointer; font-weight: 500; }
+    .type-cmd-opt:has(input:checked) { background: #e8f5e9; border-color: #1a5f2a; }
+    .rang-poste { color: #1a5f2a; font-weight: 700; }
+    .rend-poste { color: #6b7280; margin-left: .25rem; }
     .form-section h3 { font-size: 1.1rem; margin: 0 0 1.25rem; padding-bottom: 0.75rem; border-bottom: 2px solid #1a5f2a; color: #1a5f2a; display: flex; align-items: center; gap: 0.5rem; }
 
     /* Formulaire */
@@ -147,6 +152,25 @@
 
             <div class="form-section">
                 <h3><i class="fas fa-cog"></i> {% trans "Paramètres de la Commande" %}</h3>
+
+                <div class="form-group type-cmd">
+                    <label>{% trans "Type de commande" %}</label>
+                    <div class="type-cmd-choix">
+                        <label class="type-cmd-opt"><input type="radio" name="type_commande" value="principale" {% if type_commande_init != 'supplement' %}checked{% endif %}> {% trans "Commande principale" %}</label>
+                        <label class="type-cmd-opt"><input type="radio" name="type_commande" value="supplement" {% if type_commande_init == 'supplement' %}checked{% endif %}> {% trans "Supplément d'une commande existante" %}</label>
+                    </div>
+                    <div id="bloc-parent" style="display:none; margin-top:.75rem">
+                        <label>{% trans "Commande principale" %} <span class="required">*</span></label>
+                        <select name="commande_parent" id="id_commande_parent" class="form-select">
+                            <option value="">{% trans "--- Sélectionnez la commande principale ---" %}</option>
+                            {% for c in commandes_parentes %}<option value="{{ c.id }}" {% if parent_init == c.id|stringformat:"s" %}selected{% endif %}>{{ c.get_titre_complet }} ({{ c.get_statut_display }})</option>{% endfor %}
+                        </select>
+                        <span class="form-text">{% trans "Le supplément reprend l'exercice et la période de la commande principale. Il est livré et suivi séparément ; la somme se fait dans la commande annuelle." %}</span>
+                        {% if form.commande_parent.errors %}<ul class="errorlist">{% for e in form.commande_parent.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                </div>
+
+                <div id="bloc-parametres">
                 <div class="form-row">
                     <div class="form-group">
                         <label>{% trans "Numéro de commande" %} <span class="required">*</span></label>
@@ -179,6 +203,7 @@
                         {{ form.semestre }}
                     </div>
                 </div>
+                </div>{# fin bloc-parametres #}
                 <div class="form-group">
                     <label>{% trans "Description (optionnel)" %}</label>
                     {{ form.description }}
@@ -187,6 +212,7 @@
 
             <div class="form-section">
                 <h3><i class="fas fa-building"></i> {% trans "Sélection des Postes" %}</h3>
+                <p class="form-text" style="margin-bottom:.75rem">{% trans "Les postes sont classés par rendement décroissant (recettes déclarées des 12 derniers mois, en millions de FCFA)." %}</p>
                 <div class="selection-actions">
                     <span class="selection-count"><span id="compteurPostes">0</span> / {{ total_postes }} {% trans "postes sélectionnés" %}</span>
                     <div class="selection-buttons">
@@ -199,22 +225,14 @@
                     </div>
                 </div>
                 <div class="postes-container">
-                    {% for region, postes in postes_par_region.items %}
-                    <div class="region-group">
-                        <div class="region-header" onclick="toggleRegion(this)">
-                            <span><i class="fas fa-map-marker-alt me-2"></i>{{ region }} ({{ postes|length }})</span>
-                            <i class="fas fa-chevron-down"></i>
-                        </div>
-                        <div class="region-postes">
-                            {% for poste in postes %}
-                            <label class="poste-checkbox">
-                                <input type="checkbox" name="postes" value="{{ poste.id }}" class="poste-cb">
-                                <span>{{ poste.nom }}</span>
-                            </label>
-                            {% endfor %}
-                        </div>
+                    <div class="region-postes">
+                        {% for poste in postes_classes %}
+                        <label class="poste-checkbox">
+                            <input type="checkbox" name="postes" value="{{ poste.id }}" class="poste-cb">
+                            <span><span class="rang-poste">{{ poste.rang }}.</span> {{ poste.nom }} <small class="rend-poste">{{ poste.rendement_txt }}</small></span>
+                        </label>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
                 </div>
                 {% if form.postes.errors %}<ul class="errorlist">{% for e in form.postes.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
             </div>
@@ -256,6 +274,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
     typePeriode.addEventListener('change', updatePeriodeFields);
     updatePeriodeFields();
+
+    // Commande principale / supplément : le supplément hérite n°, exercice et période de sa commande principale
+    const radiosType = document.querySelectorAll('input[name="type_commande"]');
+    const blocParent = document.getElementById('bloc-parent');
+    const blocParametres = document.getElementById('bloc-parametres');
+    function majTypeCommande() {
+        const supp = document.querySelector('input[name="type_commande"]:checked').value === 'supplement';
+        blocParent.style.display = supp ? 'block' : 'none';
+        blocParametres.style.display = supp ? 'none' : 'block';
+        document.getElementById('id_commande_parent').required = supp;
+    }
+    radiosType.forEach(r => r.addEventListener('change', majTypeCommande));
+    majTypeCommande();
 
     checkboxes.forEach(cb => cb.addEventListener('change', updateCompteur));
 

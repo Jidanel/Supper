@@ -41,13 +41,9 @@
     <div class="sp-panel"><div class="scroll"><table>
       <thead><tr><th>{% trans "Poste" %}</th><th class="num">{% trans "Dans la commande principale" %}</th><th class="num">{% trans "Carnets du supplément" %}</th></tr></thead>
       <tbody>
-      {% regroup lignes by region as groupes %}
-      {% for g in groupes %}
-        <tr class="region"><td colspan="3">{{ g.grouper }}</td></tr>
-        {% for l in g.list %}
-        <tr data-nom="{{ l.poste.nom|lower }}"><td>{{ l.poste.nom }}</td><td class="num">{{ l.principale|default:"—" }}</td>
+      {% for l in lignes %}
+        <tr data-nom="{{ l.poste.nom|lower }}"><td>{{ l.poste.rang }}. {{ l.poste.nom }} <small class="text-muted">· {% trans "rendement" %} {{ l.rend }}</small></td><td class="num">{{ l.principale|default:"—" }}</td>
           <td class="num"><input type="number" name="carnets_{{ l.poste.id }}" value="{{ l.saisie }}" min="0" step="1" data-princ="{{ l.principale }}" class="sp-in"></td></tr>
-        {% endfor %}
       {% endfor %}
       </tbody>
     </table></div></div>

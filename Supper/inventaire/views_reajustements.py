@@ -24,7 +24,7 @@ from inventaire.models_commandes import (                            # modèles 
     CommandeTickets, DetailCommandePoste, ReajustementCommande,
 )
 from inventaire.views_commandes import (                             # réutilisation des règles existantes
-    peut_administrer_commandes, obtenir_couleur_poste,
+    peut_administrer_commandes, obtenir_couleur_poste, classer_postes_par_rendement,
 )
 
 logger = logging.getLogger(__name__)                                 # logger du module
@@ -162,7 +162,7 @@ def creer_supplement(request, commande_id):
         return redirect('inventaire:detail_commande', commande_id=parent.id)
 
     numero_supp = (parent.supplements.aggregate(m=Max('numero_supplement'))['m'] or 0) + 1   # prochain n°
-    postes = list(Poste.objects.filter(is_active=True, type='peage').select_related('region').order_by('region__nom', 'nom'))
+    postes = classer_postes_par_rendement(Poste.objects.filter(is_active=True, type='peage').select_related('region'))   # régions puis rendement décroissant
     actuels = {d.poste_id: d.nombre_carnets for d in parent.details.all()}   # quantités de la principale (aide au calcul)
     erreurs, saisies = [], {}
 
@@ -203,7 +203,7 @@ def creer_supplement(request, commande_id):
                 erreurs.append(f"Erreur lors de l'enregistrement : {e}")
     # lignes d'affichage (valeurs saisies conservées en cas d'erreur)
     lignes = [{'poste': p, 'region': p.region.nom if p.region else 'Sans région',
-               'principale': actuels.get(p.id, 0), 'saisie': saisies.get(p.id, '')} for p in postes]
+               'principale': actuels.get(p.id, 0), 'saisie': saisies.get(p.id, ''), 'rend': p.rendement_txt} for p in postes]
     return render(request, 'inventaire/commandes/creer_supplement.html', {
         'parent': parent, 'numero_supp': numero_supp, 'lignes': lignes, 'erreurs': erreurs,
         'libelle_supp': f"{CommandeTickets._ord_masc(numero_supp)} supplément de la {CommandeTickets._ord_fem(parent.numero_commande)} commande",
