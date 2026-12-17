@@ -6543,6 +6543,8 @@ def saisie_quittancement(request):
                 image_file = request.FILES['image_quittance']
                 import os
                 from django.core.files.storage import default_storage
+                from inventaire.services.nettoyage_media import compresser_fichier_televerse
+                image_file = compresser_fichier_televerse(image_file)   # photo réduite dès le téléversement (gain d'espace)
 
                 temp_name = f"temp_{request.user.id}_{timezone.now().timestamp()}_{image_file.name}"
                 temp_path = os.path.join('temp_quittances', temp_name)

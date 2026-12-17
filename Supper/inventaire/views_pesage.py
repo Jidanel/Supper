@@ -1777,6 +1777,8 @@ def saisie_quittancement_pesage(request):
             if 'image_quittance' in request.FILES:
                 from django.core.files.storage import default_storage
                 image_file = request.FILES['image_quittance']
+                from inventaire.services.nettoyage_media import compresser_fichier_televerse
+                image_file = compresser_fichier_televerse(image_file)   # photo réduite dès le téléversement (gain d'espace)
                 temp_name = f"temp_pesage_{user.id}_{timezone.now().timestamp()}_{image_file.name}"
                 temp_path = os.path.join('temp_quittances_pesage', temp_name)
                 saved_path = default_storage.save(temp_path, image_file)

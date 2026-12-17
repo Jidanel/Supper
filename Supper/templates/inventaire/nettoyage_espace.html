@@ -1,0 +1,103 @@
+{# templates/inventaire/nettoyage_espace.html #}
+{# Page administrateur : nettoyage de l'espace disque (dossier media) #}
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .ne { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .ne-card { background:#fff; border:1px solid #dee2e6; border-radius:12px; padding:16px; margin-bottom:14px; }
+  .ne-card h2 { font-size:1.1rem; margin:0 0 6px; display:flex; align-items:center; gap:8px; }
+  .ne-big { font-size:1.6rem; font-weight:800; color:#1f3a5f; }
+  .ne-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .ne-bar { height:12px; background:#e5e7eb; border-radius:8px; overflow:hidden; margin-top:10px; display:none; }
+  .ne-bar i { display:block; height:100%; width:0; background:#198754; transition:width .3s; }
+  .ne-res { margin-top:8px; font-weight:600; }
+  .ne-ok { color:#0a7a2f; } .ne-ko { color:#c62828; }
+  .ne ul { margin:6px 0 0 18px; font-size:.9rem; color:#475569; }
+  @media (max-width:767px) { .ne { padding:8px; } .ne .btn { min-height:44px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="ne">
+  <h1 style="font-size:1.4rem"><i class="fas fa-broom"></i> {% trans "Nettoyage de l'espace disque" %}</h1>
+  <p class="text-muted">{% trans "Les données métier ne sont jamais supprimées : on compresse les photos (même fichier, même nom) et on retire seulement les fichiers temporaires abandonnés. Chaque action est journalisée." %}</p>
+
+  <div class="ne-card">
+    <div class="text-muted">{% trans "Taille actuelle du dossier media" %}</div>
+    <div class="ne-big" id="ne-total">{{ analyse.total_txt }}</div>
+  </div>
+
+  <div class="ne-card">
+    <h2><i class="fas fa-compress-arrows-alt text-success"></i> {% trans "1. Compresser les photos volumineuses" %}</h2>
+    <p class="mb-1">{% blocktrans with n=analyse.compression.n t=analyse.compression.taille_txt %}{{ n }} image(s) de plus de 1,2 Mo, soit {{ t }}.{% endblocktrans %}
+      {% trans "Réduites à 2000 px de large et recompressées : la quittance reste lisible, le poids est divisé par 10 environ." %}</p>
+    {% if analyse.compression.par_dossier %}<ul>{% for d, v in analyse.compression.par_dossier.items %}<li>{{ d }} : {{ v.n }} {% trans "image(s)" %}</li>{% endfor %}</ul>{% endif %}
+    <div class="ne-actions"><button class="btn btn-success" id="btn-compresser" {% if not analyse.compression.n %}disabled{% endif %}><i class="fas fa-play"></i> {% trans "Lancer la compression" %}</button></div>
+    <div class="ne-bar" id="bar-compresser"><i></i></div><div class="ne-res" id="res-compresser"></div>
+  </div>
+
+  <div class="ne-card">
+    <h2><i class="fas fa-hourglass-end text-warning"></i> {% trans "2. Fichiers temporaires abandonnés" %}</h2>
+    <p class="mb-1">{% blocktrans with n=analyse.temp.n t=analyse.temp.taille_txt h=heures %}{{ n }} fichier(s) temporaire(s) de plus de {{ h }} h, soit {{ t }}.{% endblocktrans %}
+      {% trans "Ce sont des téléversements commencés puis jamais confirmés." %}</p>
+    <div class="ne-actions"><button class="btn btn-warning" id="btn-temp" {% if not analyse.temp.n %}disabled{% endif %}><i class="fas fa-trash"></i> {% trans "Supprimer les temporaires" %}</button></div>
+    <div class="ne-res" id="res-temp"></div>
+  </div>
+
+  <div class="ne-card">
+    <h2><i class="fas fa-unlink text-danger"></i> {% trans "3. Fichiers orphelins (sans enregistrement)" %}</h2>
+    <p class="mb-1">{% blocktrans with n=analyse.orphelins.n t=analyse.orphelins.taille_txt %}{{ n }} fichier(s) de plus de 7 jours qui ne sont liés à aucun enregistrement, soit {{ t }}.{% endblocktrans %}</p>
+    {% if analyse.orphelins.exemples %}<ul>{% for e in analyse.orphelins.exemples %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div class="ne-actions"><button class="btn btn-danger" id="btn-orph" {% if not analyse.orphelins.n %}disabled{% endif %}><i class="fas fa-trash-alt"></i> {% trans "Supprimer les orphelins" %}</button></div>
+    <div class="ne-res" id="res-orph"></div>
+  </div>
+
+  <a class="btn btn-outline-secondary" href="{% url 'inventaire:nettoyage_espace' %}"><i class="fas fa-sync"></i> {% trans "Ré-analyser" %}</a>
+</div>
+<script>
+// Appel d'une action de nettoyage (POST + CSRF) ; renvoie le JSON de la réponse
+function appel(action, extra) {
+  var fd = new FormData(); fd.append('action', action);
+  Object.keys(extra || {}).forEach(function (k) { fd.append(k, extra[k]); });
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  return fetch('{% url "inventaire:nettoyage_action" %}', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); });
+}
+function taille(o) { var u = ['o','Ko','Mo','Go'], i = 0; while (o >= 1024 && i < 3) { o /= 1024; i++; } return o.toFixed(i ? 1 : 0).replace('.', ',') + ' ' + u[i]; }
+
+// 1) Compression par lots : on rappelle le serveur tant qu'il reste des images
+document.getElementById('btn-compresser').onclick = function () {
+  var btn = this, res = document.getElementById('res-compresser'), bar = document.getElementById('bar-compresser');
+  var totalFait = 0, totalGain = 0, depart = null;
+  btn.disabled = true; bar.style.display = 'block';
+  (function lot() {
+    appel('compresser').then(function (r) {
+      if (!r.ok) { res.className = 'ne-res ne-ko'; res.textContent = 'Erreur : ' + r.erreur; btn.disabled = false; return; }
+      totalFait += r.fait; totalGain += r.libere;
+      if (depart === null) depart = r.fait + r.restants;
+      var pct = depart ? Math.min(100, Math.round(totalFait * 100 / depart)) : 100;
+      bar.firstElementChild.style.width = pct + '%';
+      res.className = 'ne-res'; res.textContent = totalFait + ' image(s) traitée(s) — ' + taille(totalGain) + ' gagnés';
+      if (r.restants > 0 && r.fait > 0) { lot(); } else { res.className = 'ne-res ne-ok'; res.textContent += ' ✔ terminé'; }
+    }).catch(function (e) { res.className = 'ne-res ne-ko'; res.textContent = 'Erreur réseau : ' + e; btn.disabled = false; });
+  })();
+};
+// 2) Temporaires
+document.getElementById('btn-temp').onclick = function () {
+  if (!confirm('Supprimer les fichiers temporaires de plus de {{ heures }} h ?')) return;
+  var res = document.getElementById('res-temp'); this.disabled = true;
+  appel('temp', {heures: {{ heures }}}).then(function (r) {
+    res.className = 'ne-res ' + (r.ok ? 'ne-ok' : 'ne-ko'); res.textContent = r.ok ? (r.fait + ' fichier(s) supprimé(s) — ' + r.libere_txt + ' libérés ✔') : ('Erreur : ' + r.erreur);
+  });
+};
+// 3) Orphelins (confirmation explicite)
+document.getElementById('btn-orph').onclick = function () {
+  if (!confirm('Supprimer définitivement les fichiers orphelins listés ? Cette action est irréversible.')) return;
+  var res = document.getElementById('res-orph'); this.disabled = true;
+  appel('orphelins', {confirmation: 'SUPPRIMER'}).then(function (r) {
+    res.className = 'ne-res ' + (r.ok ? 'ne-ok' : 'ne-ko'); res.textContent = r.ok ? (r.fait + ' fichier(s) supprimé(s) — ' + r.libere_txt + ' libérés ✔') : ('Erreur : ' + r.erreur);
+  });
+};
+</script>
+{% endblock %}
