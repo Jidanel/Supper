@@ -212,7 +212,7 @@
 
             <div class="form-section">
                 <h3><i class="fas fa-building"></i> {% trans "Sélection des Postes" %}</h3>
-                <p class="form-text" style="margin-bottom:.75rem">{% trans "Les postes sont classés par rendement décroissant (recettes déclarées des 12 derniers mois, en millions de FCFA)." %}</p>
+                <p class="form-text" style="margin-bottom:.75rem">{% trans "Les postes sont classés par rendement décroissant." %}</p>
                 <div class="selection-actions">
                     <span class="selection-count"><span id="compteurPostes">0</span> / {{ total_postes }} {% trans "postes sélectionnés" %}</span>
                     <div class="selection-buttons">
@@ -229,7 +229,7 @@
                         {% for poste in postes_classes %}
                         <label class="poste-checkbox">
                             <input type="checkbox" name="postes" value="{{ poste.id }}" class="poste-cb">
-                            <span><span class="rang-poste">{{ poste.rang }}.</span> {{ poste.nom }} <small class="rend-poste">{{ poste.rendement_txt }}</small></span>
+                            <span><span class="rang-poste">{{ poste.rang }}.</span> {{ poste.nom }}</span>
                         </label>
                         {% endfor %}
                     </div>

@@ -731,7 +731,8 @@ def simulateur_commandes_etape2(request):
             messages.warning(request, "La commande principale du supplément est introuvable. Veuillez recommencer.")
             return redirect('inventaire:simulateur_commandes_etape1')
 
-    postes = Poste.objects.filter(id__in=postes_ids).select_related('region').order_by('region__nom', 'nom')
+    # Postes de la commande classés par rendement décroissant (et non plus par région)
+    postes = classer_postes_par_rendement(Poste.objects.filter(id__in=postes_ids).select_related('region'))
 
     commande_existante = None if parent else CommandeTickets.objects.filter(
         numero_commande=numero_commande,
